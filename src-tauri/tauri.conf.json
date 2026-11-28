@@ -32,7 +32,7 @@
       "endpoints": [
         "https://github.com/kirankalpathy/rasoi/releases/latest/download/latest.json"
       ],
-      "pubkey": "REPLACE_WITH_TAURI_UPDATER_PUBLIC_KEY"
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDFBRUU0RkEyNjAwMDYwQTEKUldTaFlBQmdvay91R2d6WFZzdDhhQ1g3QS92bTVtZW53ZU4rTkpvRzFDcEhyQVFSY2hBbUNzWlcK"
     }
   },
   "bundle": {
