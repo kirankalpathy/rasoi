@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="Rasoi icon">
+  <g fill="none" stroke="#D4F4DC" stroke-width="42" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 220 980 C 260 800 340 640 450 490 C 560 340 670 240 780 170"/>
+    <path d="M 300 760 C 260 690 250 590 300 490 C 360 540 410 600 450 660"/>
+    <path d="M 450 490 C 500 400 570 310 660 230"/>
+    <path d="M 450 660 C 560 640 660 660 740 700"/>
+  </g>
+  <circle cx="740" cy="280" r="34" fill="#A7DDBB"/>
+</svg>

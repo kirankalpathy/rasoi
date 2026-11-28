@@ -1,0 +1,1260 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Alert, Button, Checkbox, Form, Input, InputNumber, Select, Tag, Tooltip, Upload } from 'antd';
+import { ArrowDown, ArrowUp, Clock, IndentDecrease, IndentIncrease, Plus, Trash2, Undo2, Upload as UploadIcon, UtensilsCrossed, X } from 'lucide-react';
+import { useNavigate, useParams } from 'react-router-dom';
+import PageHeader from '../components/common/PageHeader';
+import { COURSE_OPTIONS, CUSTOM_CUISINE_COLOR, CUSTOM_CUISINE_ICON, DEFAULT_CUISINE_OPTIONS, DEFAULT_CUISINES, DIETARY_CATEGORY_OPTIONS, MEASURE_OPTIONS, SKILL_LEVEL_OPTIONS } from '../config/recipeConfig';
+import { useI18n } from '../i18n';
+import { addCuisine, createRecipe, deleteCuisineAndReassign, getRecipe, loadCuisines, loadRecipes, updateRecipe } from '../services/recipes';
+import { Course, DietaryCategory, SkillLevel, type Ingredient, type Recipe, type RecipeInput, type RecipeStep } from '../types/recipe';
+import { useToast } from '../components/common/toast/ToastProvider';
+import { formatDurationMinutes } from '../utils/time';
+import MarkdownEditor from '../components/common/MarkdownEditor';
+import { getTagColorProps } from '../utils/color';
+
+interface FormValues {
+  name: string;
+  cuisine?: string;
+  course: Course;
+  skillLevel: SkillLevel;
+  dietaryCategory: DietaryCategory;
+}
+
+function toDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Failed to read file'));
+    reader.readAsDataURL(file);
+  });
+}
+
+type IngredientRow = Ingredient & { id: string };
+
+function rowId(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function emptyIngredientRow(): IngredientRow {
+  return { id: rowId(), ingredient: '', quantity: null, measure: '', isMainIngredient: false, comments: '' };
+}
+
+function hasIngredientContent(row: Ingredient): boolean {
+  return !!row.ingredient.trim() || row.quantity !== null || !!row.measure || !!row.comments.trim();
+}
+
+function ensureTrailingEmptyRow(rows: IngredientRow[], min = 1): IngredientRow[] {
+  const next = [...rows];
+  const last = next[next.length - 1];
+  if (!last || hasIngredientContent(last)) next.push(emptyIngredientRow());
+  while (next.length < min) next.push(emptyIngredientRow());
+  return next;
+}
+
+type StepRow = RecipeStep & { id: string };
+
+function emptyStepRow(): StepRow {
+  return { id: rowId(), instruction: '', level: 0 };
+}
+
+function hasStepContent(row: RecipeStep): boolean {
+  return !!row.instruction.trim();
+}
+
+function ensureTrailingEmptyStepRow(rows: StepRow[], min = 1): StepRow[] {
+  const next = [...rows];
+  const last = next[next.length - 1];
+  if (!last || hasStepContent(last)) next.push(emptyStepRow());
+  while (next.length < min) next.push(emptyStepRow());
+  return next;
+}
+
+function normalizeStepLevels(rows: StepRow[]): StepRow[] {
+  let hasParent = false;
+  return rows.map((r) => {
+    if (r.level === 0) { hasParent = true; return r; }
+    if (!hasParent) return { ...r, level: 0 as 0 | 1 };
+    return r;
+  });
+}
+
+function getStepBlockIndices(rows: StepRow[], index: number): number[] {
+  const row = rows[index];
+  if (!row) return [];
+  if (row.level === 1) return [index];
+  const indices = [index];
+  for (let i = index + 1; i < rows.length; i++) {
+    const next = rows[i];
+    if (!next || next.level === 0) break;
+    indices.push(i);
+  }
+  return indices;
+}
+
+export default function RecipeFormPage() {
+  const { id } = useParams<{ id: string }>();
+  const isEdit = !!id;
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [form] = Form.useForm<FormValues>();
+  const [loading, setLoading] = useState(isEdit);
+  const [saving, setSaving] = useState(false);
+  const [recipe, setRecipe] = useState<Recipe | null>(null);
+  const [cuisines, setCuisines] = useState<string[]>([]);
+  const [recentCuisines, setRecentCuisines] = useState<string[]>([]);
+  const [cuisineSearch, setCuisineSearch] = useState('');
+  const [imageDataUrl, setImageDataUrl] = useState<string | undefined>(undefined);
+  const [servings, setServings] = useState<number>(1);
+  const [yieldCount, setYieldCount] = useState<number>(1);
+  const [prepTimeMinutes, setPrepTimeMinutes] = useState<number>(0);
+  const [cookTimeMinutes, setCookTimeMinutes] = useState<number>(0);
+  const [ingredients, setIngredients] = useState<IngredientRow[]>(() => ensureTrailingEmptyRow([]));
+  const [selectedIngredientIds, setSelectedIngredientIds] = useState<string[]>([]);
+  const ingredientsHistoryRef = useRef<IngredientRow[][]>([]);
+  const [canUndoIngredients, setCanUndoIngredients] = useState(false);
+  const [steps, setSteps] = useState<StepRow[]>(() => ensureTrailingEmptyStepRow([]));
+  const [selectedStepIds, setSelectedStepIds] = useState<string[]>([]);
+  const stepsHistoryRef = useRef<StepRow[][]>([]);
+  const [canUndoSteps, setCanUndoSteps] = useState(false);
+  const pendingCuisineAddRef = useRef<string | null>(null);
+  const protectedCuisineRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const init = async () => {
+      try {
+        const [allCuisines, recipes] = await Promise.all([loadCuisines(), loadRecipes()]);
+        setCuisines(allCuisines);
+        const seen = new Set<string>();
+        const recent: string[] = [];
+        for (const r of recipes) {
+          const c = r.cuisine?.trim();
+          if (!c) continue;
+          const key = c.toLowerCase();
+          if (seen.has(key)) continue;
+          seen.add(key);
+          recent.push(c);
+          if (recent.length >= 3) break;
+        }
+        setRecentCuisines(recent);
+
+        if (isEdit && id) {
+          const existing = await getRecipe(id);
+          setRecipe(existing);
+          if (existing) {
+            setImageDataUrl(existing.imageDataUrl);
+            setServings(existing.servings ?? 1);
+            setYieldCount(existing.yieldCount ?? 1);
+            setPrepTimeMinutes(existing.prepTimeMinutes ?? 0);
+            setCookTimeMinutes(existing.cookTimeMinutes ?? 0);
+            setIngredients(ensureTrailingEmptyRow((existing.ingredients ?? []).map((r) => ({ ...r, id: rowId() }))));
+            setSelectedIngredientIds([]);
+            ingredientsHistoryRef.current = [];
+            setCanUndoIngredients(false);
+            setSteps(ensureTrailingEmptyStepRow((existing.steps ?? []).map((r) => ({ ...r, id: rowId() }))));
+            setSelectedStepIds([]);
+            stepsHistoryRef.current = [];
+            setCanUndoSteps(false);
+            form.setFieldsValue({
+              name: existing.name,
+              cuisine: existing.cuisine || undefined,
+              course: existing.course,
+              skillLevel: existing.skillLevel,
+              dietaryCategory: existing.dietaryCategory,
+            });
+          }
+        } else {
+          setServings(1);
+          setYieldCount(1);
+          setPrepTimeMinutes(0);
+          setCookTimeMinutes(0);
+          setIngredients(ensureTrailingEmptyRow([]));
+          setSelectedIngredientIds([]);
+          ingredientsHistoryRef.current = [];
+          setCanUndoIngredients(false);
+          setSteps(ensureTrailingEmptyStepRow([]));
+          setSelectedStepIds([]);
+          stepsHistoryRef.current = [];
+          setCanUndoSteps(false);
+          form.setFieldsValue({
+            name: '',
+            cuisine: undefined,
+            course: Course.Other,
+            skillLevel: SkillLevel.Beginner,
+            dietaryCategory: DietaryCategory.Other,
+          });
+        }
+      } finally {
+        setLoading(false);
+      }
+    };
+    void init();
+  }, [id, isEdit, form]);
+
+  const refreshCuisines = async () => {
+    const [allCuisines, recipes] = await Promise.all([loadCuisines(), loadRecipes()]);
+    setCuisines(allCuisines);
+    const seen = new Set<string>();
+    const recent: string[] = [];
+    for (const r of recipes) {
+      const c = r.cuisine?.trim();
+      if (!c) continue;
+      const key = c.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      recent.push(c);
+      if (recent.length >= 3) break;
+    }
+    setRecentCuisines(recent);
+  };
+
+  const handleDeleteCuisine = async (name: string) => {
+    await deleteCuisineAndReassign(name);
+    const current = form.getFieldValue('cuisine');
+    if (typeof current === 'string' && current.trim().toLowerCase() === name.trim().toLowerCase()) {
+      form.setFieldValue('cuisine', 'Other');
+    }
+    await refreshCuisines();
+  };
+
+  const cuisineOptions = useMemo(() => {
+    const q = cuisineSearch.trim().toLowerCase();
+    const matches = (c: string) => !q || c.toLowerCase().includes(q);
+    const recentSet = new Set(recentCuisines.map((c) => c.toLowerCase()));
+    const recent = recentCuisines.filter((c) => matches(c));
+    const available = cuisines
+      .filter((c) => !recentSet.has(c.toLowerCase()))
+      .filter(matches)
+      .sort((a, b) => {
+        const aOther = a.toLowerCase() === 'other';
+        const bOther = b.toLowerCase() === 'other';
+        if (aOther && !bOther) return 1;
+        if (!aOther && bOther) return -1;
+        return a.localeCompare(b);
+      });
+
+    const hasAnyMatch = recent.length > 0 || available.length > 0;
+    const showAdd = q.length > 0 && !cuisines.some((c) => c.toLowerCase() === q);
+
+    const renderCuisineLabel = (c: string) => {
+      const meta = DEFAULT_CUISINE_OPTIONS.find((d) => d.name.toLowerCase() === c.toLowerCase());
+      const Icon = meta?.icon ?? CUSTOM_CUISINE_ICON;
+      const color = meta?.color ?? CUSTOM_CUISINE_COLOR;
+      const isCustom = !DEFAULT_CUISINES.some((d) => d.toLowerCase() === c.toLowerCase());
+      return (
+        <span className="flex w-full items-center justify-between gap-2">
+          <span className="inline-flex min-w-0 items-center gap-2">
+            <Icon size={14} style={{ color }} className="shrink-0" />
+            <span className="min-w-0 truncate">{c}</span>
+          </span>
+          {isCustom && (
+            <button
+              type="button"
+              className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-red-500 hover:bg-red-500/10"
+              aria-label={`Delete ${c}`}
+              onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); void handleDeleteCuisine(c); }}
+            >
+              <X size={12} />
+            </button>
+          )}
+        </span>
+      );
+    };
+
+    const renderCuisineDisplay = (c: string) => {
+      const meta = DEFAULT_CUISINE_OPTIONS.find((d) => d.name.toLowerCase() === c.toLowerCase());
+      const Icon = meta?.icon ?? CUSTOM_CUISINE_ICON;
+      const color = meta?.color ?? CUSTOM_CUISINE_COLOR;
+      return (
+        <span className="inline-flex items-center gap-2">
+          <Icon size={14} style={{ color }} className="shrink-0" />
+          <span className="truncate">{c}</span>
+        </span>
+      );
+    };
+
+    const groups: Array<{ label: ReactNode; options: Array<{ value: string; label: ReactNode; displayLabel?: ReactNode }> }> = [];
+    if (recent.length > 0) {
+      groups.push({ label: 'Recently Used', options: recent.map((c) => ({ value: c, label: renderCuisineLabel(c), displayLabel: renderCuisineDisplay(c) })) });
+    }
+    if (available.length > 0) {
+      groups.push({ label: 'Available Cuisines', options: available.map((c) => ({ value: c, label: renderCuisineLabel(c), displayLabel: renderCuisineDisplay(c) })) });
+    }
+
+    if (showAdd) {
+      const addOption = {
+        value: `__add__:${cuisineSearch.trim()}`,
+        displayLabel: cuisineSearch.trim(),
+        label: (
+          <span className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-rasoi-primary px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-rasoi-primary/90 dark:bg-rasoi-accent dark:text-rasoi-ink dark:hover:bg-rasoi-accent/90">
+            <Plus size={14} />
+            <span>{cuisineSearch.trim()}</span>
+          </span>
+        ),
+      };
+      if (hasAnyMatch) {
+        groups.push({ label: ' ', options: [addOption] });
+      } else {
+        return [{ label: ' ', options: [addOption] }];
+      }
+    }
+    return groups;
+  }, [cuisines, recentCuisines, cuisineSearch, handleDeleteCuisine]);
+
+  const onCuisineChange = async (value: string) => {
+    if (value.startsWith('__add__:')) {
+      const name = value.slice('__add__:'.length).trim();
+      if (!name) return;
+      pendingCuisineAddRef.current = name.toLowerCase();
+      protectedCuisineRef.current = name;
+      setCuisines((prev) => (prev.some((c) => c.toLowerCase() === name.toLowerCase()) ? prev : [...prev, name]));
+      form.setFieldsValue({ cuisine: name });
+      setCuisineSearch('');
+      try {
+        const next = await addCuisine(name);
+        setCuisines(next);
+        form.setFieldsValue({ cuisine: name });
+      } finally {
+        window.setTimeout(() => { pendingCuisineAddRef.current = null; }, 500);
+      }
+      return;
+    }
+    if (pendingCuisineAddRef.current) return;
+    if (protectedCuisineRef.current && value !== protectedCuisineRef.current) {
+      if (value === 'Other' || !value) {
+        form.setFieldsValue({ cuisine: protectedCuisineRef.current });
+        return;
+      }
+      protectedCuisineRef.current = null;
+    } else if (protectedCuisineRef.current && value === protectedCuisineRef.current) {
+      protectedCuisineRef.current = null;
+    }
+    form.setFieldsValue({ cuisine: value });
+    setCuisineSearch('');
+  };
+
+  const pushIngredientsHistory = (snapshot: IngredientRow[]) => {
+    ingredientsHistoryRef.current = [...ingredientsHistoryRef.current.slice(-49), snapshot.map((r) => ({ ...r }))];
+    setCanUndoIngredients(true);
+  };
+
+  const undoIngredients = () => {
+    const prevHistory = ingredientsHistoryRef.current;
+    if (prevHistory.length === 0) return;
+    const previous = prevHistory[prevHistory.length - 1];
+    if (!previous) return;
+    ingredientsHistoryRef.current = prevHistory.slice(0, -1);
+    setCanUndoIngredients(ingredientsHistoryRef.current.length > 0);
+    setIngredients(ensureTrailingEmptyRow(previous.map((r) => ({ ...r, id: r.id || rowId() }))));
+    setSelectedIngredientIds([]);
+  };
+
+  const updateIngredient = (index: number, patch: Partial<Ingredient>) => {
+    setIngredients((prev) => {
+      const next = prev.map((row, i) => (i === index ? { ...row, ...patch } : row));
+      return ensureTrailingEmptyRow(next);
+    });
+  };
+
+  const allIngredientIds = ingredients.map((r) => r.id);
+  const selectedSet = new Set(selectedIngredientIds);
+  const allSelected = ingredients.length > 0 && selectedIngredientIds.length === ingredients.length;
+  const someSelected = selectedIngredientIds.length > 0 && !allSelected;
+
+  const toggleSelectAllIngredients = (checked: boolean) => {
+    setSelectedIngredientIds(checked ? allIngredientIds : []);
+  };
+
+  const toggleSelectIngredient = (id: string, checked: boolean) => {
+    setSelectedIngredientIds((prev) => (checked ? (prev.includes(id) ? prev : [...prev, id]) : prev.filter((x) => x !== id)));
+  };
+
+  const moveSelectedIngredients = (direction: -1 | 1) => {
+    if (selectedIngredientIds.length === 0) return;
+    setIngredients((prev) => {
+      const selected = new Set(selectedIngredientIds);
+      const indices = prev.reduce<number[]>((acc, r, i) => {
+        if (selected.has(r.id)) acc.push(i);
+        return acc;
+      }, []);
+      if (indices.length === 0) return prev;
+      const first = indices[0];
+      const lastIdx = indices[indices.length - 1];
+      if (first === undefined || lastIdx === undefined) return prev;
+      const next = [...prev];
+      if (direction === -1) {
+        if (first === 0) return prev;
+        for (const i of indices) {
+          const a = next[i - 1];
+          const b = next[i];
+          if (a && b) {
+            next[i - 1] = b;
+            next[i] = a;
+          }
+        }
+      } else {
+        if (lastIdx === next.length - 1) return prev;
+        for (let k = indices.length - 1; k >= 0; k--) {
+          const i = indices[k];
+          if (i === undefined) continue;
+          const a = next[i];
+          const b = next[i + 1];
+          if (a && b) {
+            next[i] = b;
+            next[i + 1] = a;
+          }
+        }
+      }
+      return next;
+    });
+  };
+
+  const deleteSelectedIngredients = () => {
+    if (selectedIngredientIds.length === 0) return;
+    setIngredients((prev) => {
+      pushIngredientsHistory(prev);
+      const selected = new Set(selectedIngredientIds);
+      const remaining = prev.filter((r) => !selected.has(r.id));
+      return ensureTrailingEmptyRow(remaining, 1);
+    });
+    setSelectedIngredientIds([]);
+  };
+
+  const pushStepsHistory = (snapshot: StepRow[]) => {
+    stepsHistoryRef.current = [...stepsHistoryRef.current.slice(-49), snapshot.map((r) => ({ ...r }))];
+    setCanUndoSteps(true);
+  };
+
+  const undoSteps = () => {
+    const prevHistory = stepsHistoryRef.current;
+    if (prevHistory.length === 0) return;
+    const previous = prevHistory[prevHistory.length - 1];
+    if (!previous) return;
+    stepsHistoryRef.current = prevHistory.slice(0, -1);
+    setCanUndoSteps(stepsHistoryRef.current.length > 0);
+    setSteps(ensureTrailingEmptyStepRow(normalizeStepLevels(previous.map((r) => ({ ...r, id: r.id || rowId() })))));
+    setSelectedStepIds([]);
+  };
+
+  const updateStep = (index: number, patch: Partial<RecipeStep>) => {
+    setSteps((prev) => {
+      const next = prev.map((row, i) => (i === index ? { ...row, ...patch } : row));
+      return ensureTrailingEmptyStepRow(normalizeStepLevels(next));
+    });
+  };
+
+  const allStepIds = steps.map((r) => r.id);
+  const selectedStepSet = new Set(selectedStepIds);
+  const allStepsSelected = steps.length > 0 && selectedStepIds.length === steps.length;
+  const someStepsSelected = selectedStepIds.length > 0 && !allStepsSelected;
+  const selectedStepRows = steps.filter((r) => selectedStepSet.has(r.id));
+  const hasSelectedSteps = selectedStepRows.some((r) => r.level === 0);
+  const hasSelectedSubsteps = selectedStepRows.some((r) => r.level === 1);
+  const canIndentSelection = selectedStepRows.length > 0 && hasSelectedSteps && !hasSelectedSubsteps;
+  const canOutdentSelection = selectedStepRows.length > 0 && hasSelectedSubsteps && !hasSelectedSteps;
+
+  const toggleSelectAllSteps = (checked: boolean) => {
+    setSelectedStepIds(checked ? allStepIds : []);
+  };
+
+  const toggleSelectStep = (id: string, checked: boolean) => {
+    setSelectedStepIds((prev) => (checked ? (prev.includes(id) ? prev : [...prev, id]) : prev.filter((x) => x !== id)));
+  };
+
+  const indentStepById = (id: string) => {
+    setSteps((prev) => {
+      const next = prev.map((r) => ({ ...r }));
+      const i = next.findIndex((r) => r.id === id);
+      const row = next[i];
+      if (i <= 0 || !row || row.level === 1) return prev;
+      next[i] = { ...row, level: 1 };
+      return ensureTrailingEmptyStepRow(normalizeStepLevels(next));
+    });
+  };
+
+  const outdentStepById = (id: string) => {
+    setSteps((prev) => {
+      const next = prev.map((r) => (r.id === id && r.level === 1 ? { ...r, level: 0 as 0 | 1 } : { ...r }));
+      const changed = next.some((r, i) => r.level !== prev[i]?.level);
+      return changed ? ensureTrailingEmptyStepRow(normalizeStepLevels(next)) : prev;
+    });
+  };
+
+  const indentSelectedSteps = () => {
+    if (!canIndentSelection) return;
+    setSteps((prev) => {
+      const selected = new Set(selectedStepIds);
+      const next = prev.map((r) => ({ ...r }));
+      let changed = false;
+      for (let i = 0; i < next.length; i++) {
+        const row = next[i];
+        if (!row || !selected.has(row.id) || row.level === 1) continue;
+        if (i === 0) continue;
+        next[i] = { ...row, level: 1 };
+        changed = true;
+      }
+      return changed ? ensureTrailingEmptyStepRow(normalizeStepLevels(next)) : prev;
+    });
+  };
+
+  const outdentSelectedSteps = () => {
+    if (!canOutdentSelection) return;
+    setSteps((prev) => {
+      const selected = new Set(selectedStepIds);
+      const next = prev.map((r) => (selected.has(r.id) && r.level === 1 ? { ...r, level: 0 as 0 | 1 } : { ...r }));
+      const changed = next.some((r, i) => r.level !== prev[i]?.level);
+      return changed ? ensureTrailingEmptyStepRow(normalizeStepLevels(next)) : prev;
+    });
+  };
+
+  const expandSelectedStepIdsWithChildren = (rows: StepRow[], ids: Set<string>) => {
+    const out = new Set<string>();
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      if (!row || !ids.has(row.id)) continue;
+      out.add(row.id);
+      if (row.level === 0) {
+        for (let j = i + 1; j < rows.length; j++) {
+          const child = rows[j];
+          if (!child || child.level === 0) break;
+          out.add(child.id);
+        }
+      }
+    }
+    return out;
+  };
+
+  const moveSelectedSteps = (direction: -1 | 1) => {
+    if (selectedStepIds.length === 0) return;
+    setSteps((prev) => {
+      const selected = expandSelectedStepIdsWithChildren(prev, new Set(selectedStepIds));
+      const indices = prev.reduce<number[]>((acc, r, i) => { if (selected.has(r.id)) acc.push(i); return acc; }, []);
+      if (indices.length === 0) return prev;
+
+      // Build movable blocks: parent blocks as a whole, substeps individually (but only within same parent)
+      const blocks: number[][] = [];
+      for (let i = 0; i < indices.length; i++) {
+        const idx = indices[i]!;
+        const row = prev[idx];
+        if (!row) continue;
+        if (row.level === 0) {
+          const block = getStepBlockIndices(prev, idx);
+          if (block.every((b) => selected.has(prev[b]!.id))) {
+            blocks.push(block);
+            while (i + 1 < indices.length && block.includes(indices[i + 1]!)) i++;
+          } else {
+            blocks.push([idx]);
+          }
+        } else {
+          blocks.push([idx]);
+        }
+      }
+
+      const next = [...prev];
+      if (direction === -1) {
+        for (const block of blocks) {
+          const first = block[0]!;
+          if (first === 0) continue;
+          const prevRow = next[first - 1];
+          const movingRow = next[first];
+          if (!movingRow) continue;
+          // substep cannot move above its parent
+          if (movingRow.level === 1 && prevRow && prevRow.level === 0) continue;
+          // don't move a level0 block into middle of another block in invalid way
+          const slice = block.map((i) => next[i]!);
+          next.splice(first - 1 + block.length, 0, ...slice);
+          // remove original positions (shifted by insert? easier rebuild)
+        }
+      }
+
+      // Simpler, reliable move: rebuild by swapping blocks
+      const arr = [...prev];
+      const blockIds = blocks.map((b) => b.map((i) => arr[i]!.id));
+      const idToRow = new Map(arr.map((r) => [r.id, r]));
+      const orderedIds = arr.map((r) => r.id);
+
+      if (direction === -1) {
+        for (const ids of blockIds) {
+          const firstIdx = orderedIds.indexOf(ids[0]!);
+          if (firstIdx <= 0) continue;
+          const movingRow = idToRow.get(ids[0]!);
+          const prevId = orderedIds[firstIdx - 1]!;
+          const prevRow = idToRow.get(prevId);
+          if (movingRow?.level === 1 && prevRow?.level === 0) continue;
+          // if prev is a substep of a different block and we're moving a level0 block, move above that whole parent block? simpler: swap with previous element/block
+          // find block that contains prevId
+          let swapBlock = blockIds.find((b) => b.includes(prevId));
+          if (!swapBlock) swapBlock = [prevId];
+          if (ids.some((id) => swapBlock!.includes(id))) continue;
+          // prevent moving substep outside its parent: prevRow must not be level0 unless movingRow is level0? handled
+          const swapStart = orderedIds.indexOf(swapBlock[0]!);
+          const movingStart = orderedIds.indexOf(ids[0]!);
+          if (swapStart < 0 || movingStart < 0) continue;
+          // remove moving
+          for (const id of [...ids].reverse()) {
+            const k = orderedIds.indexOf(id);
+            if (k >= 0) orderedIds.splice(k, 1);
+          }
+          const insertAt = orderedIds.indexOf(swapBlock[0]!);
+          orderedIds.splice(insertAt, 0, ...ids);
+        }
+      } else {
+        for (let bi = blockIds.length - 1; bi >= 0; bi--) {
+          const ids = blockIds[bi]!;
+          const lastId = ids[ids.length - 1]!;
+          const lastIdx = orderedIds.indexOf(lastId);
+          if (lastIdx < 0 || lastIdx >= orderedIds.length - 1) continue;
+          const nextId = orderedIds[lastIdx + 1]!;
+          const movingFirst = idToRow.get(ids[0]!);
+          const nextRow = idToRow.get(nextId);
+          // substep cannot move below its parent block into next parent? allow within parent; if next is level0, cannot move substep past end of parent
+          if (movingFirst?.level === 1 && nextRow?.level === 0) continue;
+          let swapBlock = blockIds.find((b) => b.includes(nextId));
+          if (!swapBlock) swapBlock = [nextId];
+          if (ids.some((id) => swapBlock!.includes(id))) continue;
+          // remove moving
+          for (const id of [...ids].reverse()) {
+            const k = orderedIds.indexOf(id);
+            if (k >= 0) orderedIds.splice(k, 1);
+          }
+          const swapLast = swapBlock[swapBlock.length - 1]!;
+          const insertAfter = orderedIds.indexOf(swapLast);
+          orderedIds.splice(insertAfter + 1, 0, ...ids);
+        }
+      }
+
+      const rebuilt = orderedIds.map((id) => idToRow.get(id)!).filter(Boolean);
+      return ensureTrailingEmptyStepRow(normalizeStepLevels(rebuilt));
+    });
+  };
+
+  const deleteSelectedSteps = () => {
+    if (selectedStepIds.length === 0) return;
+    setSteps((prev) => {
+      pushStepsHistory(prev);
+      const selected = expandSelectedStepIdsWithChildren(prev, new Set(selectedStepIds));
+      const remaining = prev.filter((r) => !selected.has(r.id));
+      return ensureTrailingEmptyStepRow(normalizeStepLevels(remaining), 1);
+    });
+    setSelectedStepIds([]);
+  };
+
+  const handleSave = async () => {
+    try {
+      const values = await form.validateFields();
+      if (prepTimeMinutes + cookTimeMinutes < 1) {
+        toast.error('Ready In must be at least 1 minute. Preparation Time and Cooking Time cannot both be 0.');
+        return;
+      }
+      const validIngredients = ingredients.filter(hasIngredientContent);
+      const validSteps = steps.filter(hasStepContent);
+      if (validIngredients.length < 1) {
+        toast.error('Please add at least one ingredient.');
+        return;
+      }
+      if (validSteps.length < 1) {
+        toast.error('Please add at least one instruction.');
+        return;
+      }
+      setSaving(true);
+      const input: RecipeInput = {
+        name: values.name.trim(),
+        cuisine: values.cuisine?.trim() ?? '',
+        course: values.course,
+        skillLevel: values.skillLevel,
+        dietaryCategory: values.dietaryCategory,
+        imageDataUrl,
+        favourite: recipe?.favourite ?? false,
+        servings: Math.max(1, Math.floor(servings || 1)),
+        yieldCount: Math.max(1, Math.floor(yieldCount || 1)),
+        prepTimeMinutes: Math.min(180, Math.max(0, Math.floor(prepTimeMinutes || 0))),
+        cookTimeMinutes: Math.min(360, Math.max(0, Math.floor(cookTimeMinutes || 0))),
+        ingredients: ingredients.filter(hasIngredientContent).map(({ id: _id, ...rest }) => rest),
+        steps: steps.filter(hasStepContent).map(({ id: _id, ...rest }) => rest),
+      };
+      const saved = isEdit && recipe ? await updateRecipe(recipe.id, input) : await createRecipe(input);
+      if (saved) {
+        toast.success(<>{saved.name} saved</>);
+        navigate('/recipes');
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return <div className="p-6 text-sm text-rasoi-ink/60 dark:text-white/60">Loading...</div>;
+  if (isEdit && !recipe) return <div className="p-6 text-sm text-rasoi-ink/60 dark:text-white/60">Recipe not found.</div>;
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow={t('nav.group.library')}
+        title={isEdit ? t('recipes.edit') : t('recipes.add')}
+        description={isEdit ? 'Update your recipe details.' : 'Add a new recipe to your collection.'}
+      />
+
+      <div className="rasoi-card p-5 sm:p-6">
+        <Form<FormValues> form={form} layout="vertical" requiredMark={false}>
+          <div className="space-y-1">
+            <div className="mb-4">
+              <Upload
+                accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml"
+                showUploadList={false}
+                className="block w-full [&_.ant-upload]:!block [&_.ant-upload]:!w-full [&_.ant-upload-select]:!block [&_.ant-upload-select]:!w-full"
+                beforeUpload={async (file) => {
+                  const allowed = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
+                  const name = file.name.toLowerCase();
+                  const extOk = ['.png', '.jpg', '.jpeg', '.webp', '.svg'].some((ext) => name.endsWith(ext));
+                  if (!allowed.includes(file.type) && !extOk) {
+                    toast.error('This file is currently not supported');
+                    return Upload.LIST_IGNORE;
+                  }
+                  if (file.size > 1024 * 1024) {
+                    toast.error('Please select an image under 1MB');
+                    return Upload.LIST_IGNORE;
+                  }
+                  try {
+                    const dataUrl = await toDataUrl(file);
+                    setImageDataUrl(dataUrl);
+                  } catch {
+                    toast.error('Could not read image.');
+                  }
+                  return Upload.LIST_IGNORE;
+                }}
+              >
+                <div className={imageDataUrl
+                  ? 'group relative flex h-44 w-full cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-rasoi-ink/10 bg-rasoi-ink/[0.04] dark:border-white/10 dark:bg-white/[0.04]'
+                  : 'group relative flex h-44 w-full cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-rasoi-ink/15 bg-rasoi-ink/[0.02] transition-colors hover:border-rasoi-primary/40 hover:bg-rasoi-primary/[0.03] dark:border-white/15 dark:bg-white/[0.02] dark:hover:border-rasoi-accent/40 dark:hover:bg-rasoi-accent/[0.04]'
+                }>
+                  {imageDataUrl ? (
+                    <img src={imageDataUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                  ) : (
+                    <div className="absolute inset-0 flex items-center justify-center text-rasoi-ink/10 dark:text-white/10">
+                      <UtensilsCrossed size={64} />
+                    </div>
+                  )}
+                  <div className={imageDataUrl ? 'absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/20' : 'relative z-10 flex items-center justify-center'}>
+                    <Button
+                      icon={<UploadIcon size={14} />}
+                      className={imageDataUrl ? 'opacity-0 shadow-sm transition-opacity group-hover:opacity-100' : ''}
+                    >
+                      {imageDataUrl ? t('recipes.form.image.change', { defaultValue: 'Change Image' }) : t('recipes.form.image.upload')}
+                    </Button>
+                  </div>
+                  {imageDataUrl && (
+                    <button
+                      type="button"
+                      className="absolute right-2 top-2 z-20 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-black/45 text-white transition-colors hover:bg-black/60"
+                      aria-label={t('recipes.form.image.remove')}
+                      onClick={(e) => { e.stopPropagation(); setImageDataUrl(undefined); }}
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
+              </Upload>
+            </div>
+
+            <div className="pt-2">
+              <h3 className="text-sm font-semibold text-rasoi-role-text">Overview</h3>
+            </div>
+
+            <Form.Item name="name" label={t('recipes.form.name')} rules={[{ required: true, message: t('recipes.form.validation.name') }]}>
+              <Input placeholder={t('recipes.form.name.placeholder')} />
+            </Form.Item>
+
+            <div className="grid gap-x-4 sm:grid-cols-2 xl:grid-cols-4">
+              <Form.Item name="dietaryCategory" label={t('recipes.form.dietaryCategory')} rules={[{ required: true, message: t('recipes.form.validation.dietaryCategory') }]}>
+                <Select
+                  showSearch
+                  placeholder={t('recipes.form.dietaryCategory.placeholder')}
+                  optionLabelProp="label"
+                  getPopupContainer={(trigger) => trigger.parentElement ?? document.body}
+                  filterOption={(input, option) => {
+                    const opt = DIETARY_CATEGORY_OPTIONS.find((o) => o.value === option?.value);
+                    return (opt?.label ?? '').toLowerCase().includes(input.toLowerCase());
+                  }}
+                  options={DIETARY_CATEGORY_OPTIONS.map((opt) => {
+                    const Icon = opt.icon;
+                    return {
+                      value: opt.value,
+                      label: <Tag {...getTagColorProps(opt.color)} className="!m-0 !inline-flex !items-center !gap-1 !rounded-full !px-2 !py-0.5 !text-[0.6875rem]"><Icon size={12} /><span>{opt.label}</span></Tag>,
+                    };
+                  })}
+                  optionRender={(option) => {
+                    const opt = DIETARY_CATEGORY_OPTIONS.find((o) => o.value === option.value);
+                    if (!opt) return option.label;
+                    const Icon = opt.icon;
+                    return <Tag {...getTagColorProps(opt.color)} className="!m-0 !inline-flex !items-center !gap-1 !rounded-full !px-2 !py-0.5 !text-[0.6875rem]"><Icon size={12} /><span>{opt.label}</span></Tag>;
+                  }}
+                />
+              </Form.Item>
+
+              <Form.Item name="course" label={t('recipes.form.course')} rules={[{ required: true, message: t('recipes.form.validation.course') }]}>
+                <Select
+                  showSearch
+                  placeholder={t('recipes.form.course.placeholder')}
+                  optionLabelProp="label"
+                  getPopupContainer={(trigger) => trigger.parentElement ?? document.body}
+                  filterOption={(input, option) => {
+                    const opt = COURSE_OPTIONS.find((o) => o.value === option?.value);
+                    return (opt?.label ?? '').toLowerCase().includes(input.toLowerCase());
+                  }}
+                  options={COURSE_OPTIONS.map((opt) => {
+                    const Icon = opt.icon;
+                    return {
+                      value: opt.value,
+                      label: <Tag {...getTagColorProps(opt.color)} className="!m-0 !inline-flex !items-center !gap-1 !rounded-full !px-2 !py-0.5 !text-[0.6875rem]"><Icon size={12} /><span>{opt.label}</span></Tag>,
+                    };
+                  })}
+                  optionRender={(option) => {
+                    const opt = COURSE_OPTIONS.find((o) => o.value === option.value);
+                    if (!opt) return option.label;
+                    const Icon = opt.icon;
+                    return <Tag {...getTagColorProps(opt.color)} className="!m-0 !inline-flex !items-center !gap-1 !rounded-full !px-2 !py-0.5 !text-[0.6875rem]"><Icon size={12} /><span>{opt.label}</span></Tag>;
+                  }}
+                />
+              </Form.Item>
+
+              <Form.Item name="cuisine" label={t('recipes.form.cuisine')} rules={[{ required: true, message: t('recipes.form.validation.cuisine') }]}>
+                <Select
+                  showSearch
+                  placeholder={t('recipes.form.cuisine.placeholder')}
+                  options={cuisineOptions}
+                  optionLabelProp="displayLabel"
+                  onSearch={setCuisineSearch}
+                  onChange={(v) => void onCuisineChange(v)}
+                  onOpenChange={(open) => { if (!open) setCuisineSearch(''); }}
+                  onInputKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      const q = cuisineSearch.trim();
+                      if (q && !cuisines.some((c) => c.toLowerCase() === q.toLowerCase())) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        pendingCuisineAddRef.current = q.toLowerCase();
+                        void onCuisineChange(`__add__:${q}`);
+                      }
+                    }
+                  }}
+                  filterOption={() => true}
+                  getPopupContainer={(trigger) => trigger.parentElement ?? document.body}
+                />
+              </Form.Item>
+
+              <Form.Item name="skillLevel" label={t('recipes.form.skillLevel')} rules={[{ required: true, message: t('recipes.form.validation.skillLevel') }]}>
+                <Select
+                  showSearch
+                  placeholder={t('recipes.form.skillLevel.placeholder')}
+                  optionLabelProp="label"
+                  getPopupContainer={(trigger) => trigger.parentElement ?? document.body}
+                  filterOption={(input, option) => {
+                    const opt = SKILL_LEVEL_OPTIONS.find((o) => o.value === option?.value);
+                    return (opt?.label ?? '').toLowerCase().includes(input.toLowerCase());
+                  }}
+                  options={SKILL_LEVEL_OPTIONS.map((opt) => {
+                    const Icon = opt.icon;
+                    return {
+                      value: opt.value,
+                      label: <Tag {...getTagColorProps(opt.color)} className="!m-0 !inline-flex !items-center !gap-1 !rounded-full !px-2 !py-0.5 !text-[0.6875rem]"><Icon size={12} /><span>{opt.label}</span></Tag>,
+                      title: opt.description,
+                    };
+                  })}
+                  optionRender={(option) => {
+                    const opt = SKILL_LEVEL_OPTIONS.find((o) => o.value === option.value);
+                    if (!opt) return option.label;
+                    const Icon = opt.icon;
+                    return (
+                      <div className="flex w-full flex-col items-start gap-1 py-0.5">
+                        <Tag {...getTagColorProps(opt.color)} className="!m-0 !inline-flex !items-center !gap-1 !rounded-full !px-2 !py-0.5 !text-[0.6875rem]"><Icon size={12} /><span>{opt.label}</span></Tag>
+                        <div className="whitespace-normal break-words text-[0.625rem] leading-4 text-rasoi-ink/55 dark:text-white/50">{opt.description}</div>
+                      </div>
+                    );
+                  }}
+                />
+              </Form.Item>
+            </div>
+
+            <div className="pt-2">
+              <h4 className="text-xs font-semibold uppercase tracking-[0.03em] text-rasoi-ink/45 dark:text-white/45">Servings &amp; Time</h4>
+              <div className="mt-2 grid gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-5">
+                <Form.Item label="Serving(s)" className="!mb-0">
+                  <InputNumber
+                    min={1}
+                    precision={0}
+                    value={servings}
+                    onChange={(v) => setServings(typeof v === 'number' ? v : 1)}
+                    className="!w-full"
+                  />
+                </Form.Item>
+                <Form.Item label="Yield" className="!mb-0">
+                  <InputNumber
+                    min={1}
+                    precision={0}
+                    value={yieldCount}
+                    onChange={(v) => setYieldCount(typeof v === 'number' ? v : 1)}
+                    className="!w-full"
+                  />
+                </Form.Item>
+                <Form.Item label="Preparation Time (in minutes)" className="!mb-0">
+                  <InputNumber
+                    min={0}
+                    max={180}
+                    precision={0}
+                    value={prepTimeMinutes}
+                    onChange={(v) => {
+                      const n = typeof v === 'number' ? v : 0;
+                      setPrepTimeMinutes(n > 180 || n < 0 ? 0 : n);
+                    }}
+                    className="!w-full"
+                  />
+                </Form.Item>
+                <Form.Item label="Cooking Time (in minutes)" className="!mb-0">
+                  <InputNumber
+                    min={0}
+                    max={360}
+                    precision={0}
+                    value={cookTimeMinutes}
+                    onChange={(v) => {
+                      const n = typeof v === 'number' ? v : 0;
+                      setCookTimeMinutes(n > 360 || n < 0 ? 0 : n);
+                    }}
+                    className="!w-full"
+                  />
+                </Form.Item>
+                <div className="flex items-end">
+                  <Alert
+                    type="info"
+                    showIcon
+                    icon={<Clock size={14} />}
+                    className="!w-full !py-1 !px-2.5"
+                    message={<span className="text-[0.8125rem] font-medium">Ready In: {formatDurationMinutes(prepTimeMinutes + cookTimeMinutes)}</span>}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-4">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-sm font-semibold text-rasoi-role-text">Ingredients</h3>
+                <div className="flex items-center gap-1">
+                  <Tooltip title="Undo delete">
+                    <Button
+                      type="text"
+                      size="small"
+                      aria-label="Undo ingredient delete"
+                      icon={<Undo2 size={16} />}
+                      disabled={!canUndoIngredients}
+                      onClick={undoIngredients}
+                    />
+                  </Tooltip>
+                  <Tooltip title="Move up">
+                    <Button
+                      type="text"
+                      size="small"
+                      aria-label="Move selected ingredients up"
+                      icon={<ArrowUp size={16} />}
+                      disabled={selectedIngredientIds.length === 0}
+                      onClick={() => moveSelectedIngredients(-1)}
+                    />
+                  </Tooltip>
+                  <Tooltip title="Move down">
+                    <Button
+                      type="text"
+                      size="small"
+                      aria-label="Move selected ingredients down"
+                      icon={<ArrowDown size={16} />}
+                      disabled={selectedIngredientIds.length === 0}
+                      onClick={() => moveSelectedIngredients(1)}
+                    />
+                  </Tooltip>
+                  <Tooltip title="Delete">
+                    <Button
+                      type="text"
+                      size="small"
+                      aria-label="Delete selected ingredients"
+                      icon={<Trash2 size={16} />}
+                      disabled={selectedIngredientIds.length === 0}
+                      className="!text-red-500 hover:!bg-red-500/10 hover:!text-red-500 disabled:!text-rasoi-ink/25 dark:disabled:!text-white/25"
+                      onClick={deleteSelectedIngredients}
+                    />
+                  </Tooltip>
+                </div>
+              </div>
+              <div className="mt-3 overflow-x-auto rounded-xl border border-rasoi-ink/10 dark:border-white/10">
+                <div className="max-h-[292px] overflow-y-auto">
+                  <table className="w-full min-w-[720px] text-sm">
+                    <thead className="sticky top-0 z-10 bg-rasoi-paper dark:bg-rasoi-role-surface">
+                      <tr className="text-left text-xs font-semibold uppercase tracking-[0.03em] text-rasoi-ink/55 dark:text-white/55">
+                        <th className="w-12 px-3 py-2.5">
+                          <Checkbox
+                            checked={allSelected}
+                            indeterminate={someSelected}
+                            onChange={(e) => toggleSelectAllIngredients(e.target.checked)}
+                            aria-label="Select all ingredients"
+                          />
+                        </th>
+                        <th className="w-12 px-3 py-2.5">#</th>
+                        <th className="px-3 py-2.5">Ingredient</th>
+                        <th className="w-28 px-3 py-2.5">Quantity</th>
+                        <th className="w-36 px-3 py-2.5">Measure</th>
+                        <th className="px-3 py-2.5">Comments</th>
+                        <th className="w-24 px-3 py-2.5 text-center">Main</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {ingredients.map((row, idx) => (
+                        <tr key={row.id} className="border-t border-rasoi-ink/8 dark:border-white/8">
+                          <td className="px-3 py-1.5">
+                            <Checkbox
+                              checked={selectedSet.has(row.id)}
+                              onChange={(e) => toggleSelectIngredient(row.id, e.target.checked)}
+                              aria-label={`Select ingredient ${idx + 1}`}
+                            />
+                          </td>
+                          <td className="px-3 py-1.5 text-xs text-rasoi-ink/45 dark:text-white/45">{idx + 1}</td>
+                          <td className="px-2 py-1.5">
+                            <Input
+                              value={row.ingredient}
+                              onChange={(e) => updateIngredient(idx, { ingredient: e.target.value })}
+                            />
+                          </td>
+                          <td className="px-2 py-1.5">
+                            <InputNumber
+                              value={row.quantity}
+                              min={0}
+                              controls={false}
+                              className="!w-full"
+                              onChange={(v) => updateIngredient(idx, { quantity: typeof v === 'number' ? v : null })}
+                            />
+                          </td>
+                          <td className="px-2 py-1.5">
+                            <Select
+                              value={row.measure || undefined}
+                              allowClear
+                              showSearch
+                              className="w-full"
+                              placeholder={undefined}
+                              optionLabelProp="label"
+                              options={MEASURE_OPTIONS.map((m) => ({ value: m.value, label: m.label, description: m.description }))}
+                              filterOption={(input, option) => {
+                                const label = String(option?.label ?? '').toLowerCase();
+                                const desc = String((option as any)?.description ?? '').toLowerCase();
+                                const q = input.toLowerCase();
+                                return label.includes(q) || desc.includes(q);
+                              }}
+                              optionRender={(option) => (
+                                <div className="flex flex-col leading-tight">
+                                  <span>{option.data.label}</span>
+                                  <span className="text-[0.6875rem] text-rasoi-ink/45 dark:text-white/45">{(option.data as any).description}</span>
+                                </div>
+                              )}
+                              onChange={(v) => updateIngredient(idx, { measure: (v as Ingredient['measure']) ?? '' })}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Tab' && !e.shiftKey) {
+                                  const root = e.currentTarget as HTMLElement;
+                                  const clearBtn = root.closest('.ant-select')?.querySelector<HTMLElement>('.ant-select-clear');
+                                  if (clearBtn && document.activeElement === clearBtn) {
+                                    e.preventDefault();
+                                    const focusables = Array.from(document.querySelectorAll<HTMLElement>('input,button,select,textarea,[tabindex]:not([tabindex="-1"])')).filter((el) => !el.closest('.ant-select-clear') && !(el as HTMLInputElement | HTMLButtonElement | HTMLSelectElement | HTMLTextAreaElement).disabled);
+                                    const idx = focusables.indexOf(clearBtn);
+                                    const next = focusables[idx + 1];
+                                    if (next) next.focus();
+                                  }
+                                }
+                              }}
+                            />
+                          </td>
+                          <td className="px-2 py-1.5">
+                            <Input
+                              value={row.comments}
+                              onChange={(e) => updateIngredient(idx, { comments: e.target.value })}
+                            />
+                          </td>
+                          <td className="px-3 py-1.5 text-center">
+                            <Checkbox
+                              checked={row.isMainIngredient}
+                              onChange={(e) => {
+                                const checked = e.target.checked;
+                                if (checked) {
+                                  const mainCount = ingredients.filter((r) => r.isMainIngredient).length;
+                                  if (mainCount >= 3) {
+                                    toast.error('You can mark up to 3 main ingredients only.');
+                                    return;
+                                  }
+                                }
+                                updateIngredient(idx, { isMainIngredient: checked });
+                              }}
+                              aria-label={`Mark ingredient ${idx + 1} as main ingredient`}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-4">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-sm font-semibold text-rasoi-role-text">Method</h3>
+                <div className="flex items-center gap-1">
+                  <Tooltip title="Undo delete">
+                    <Button
+                      type="text"
+                      size="small"
+                      aria-label="Undo step delete"
+                      icon={<Undo2 size={16} />}
+                      disabled={!canUndoSteps}
+                      onClick={undoSteps}
+                    />
+                  </Tooltip>
+                  <Tooltip title="Convert to sub-step">
+                    <Button
+                      type="text"
+                      size="small"
+                      aria-label="Convert selected steps to sub-steps"
+                      icon={<IndentIncrease size={16} />}
+                      disabled={!canIndentSelection}
+                      onClick={indentSelectedSteps}
+                    />
+                  </Tooltip>
+                  <Tooltip title="Convert to step">
+                    <Button
+                      type="text"
+                      size="small"
+                      aria-label="Convert selected sub-steps to steps"
+                      icon={<IndentDecrease size={16} />}
+                      disabled={!canOutdentSelection}
+                      onClick={outdentSelectedSteps}
+                    />
+                  </Tooltip>
+                  <Tooltip title="Move up">
+                    <Button
+                      type="text"
+                      size="small"
+                      aria-label="Move selected steps up"
+                      icon={<ArrowUp size={16} />}
+                      disabled={selectedStepIds.length === 0}
+                      onClick={() => moveSelectedSteps(-1)}
+                    />
+                  </Tooltip>
+                  <Tooltip title="Move down">
+                    <Button
+                      type="text"
+                      size="small"
+                      aria-label="Move selected steps down"
+                      icon={<ArrowDown size={16} />}
+                      disabled={selectedStepIds.length === 0}
+                      onClick={() => moveSelectedSteps(1)}
+                    />
+                  </Tooltip>
+                  <Tooltip title="Delete">
+                    <Button
+                      type="text"
+                      size="small"
+                      aria-label="Delete selected steps"
+                      icon={<Trash2 size={16} />}
+                      disabled={selectedStepIds.length === 0}
+                      className="!text-red-500 hover:!bg-red-500/10 hover:!text-red-500 disabled:!text-rasoi-ink/25 dark:disabled:!text-white/25"
+                      onClick={deleteSelectedSteps}
+                    />
+                  </Tooltip>
+                </div>
+              </div>
+              <div className="mt-3 overflow-x-auto rounded-xl border border-rasoi-ink/10 dark:border-white/10">
+                <div className="max-h-[320px] overflow-y-auto">
+                  <table className="w-full min-w-[560px] text-sm">
+                    <thead className="sticky top-0 z-10 bg-rasoi-paper dark:bg-rasoi-role-surface">
+                      <tr className="text-left text-xs font-semibold uppercase tracking-[0.03em] text-rasoi-ink/55 dark:text-white/55">
+                        <th className="w-12 px-3 py-2.5">
+                          <Checkbox
+                            checked={allStepsSelected}
+                            indeterminate={someStepsSelected}
+                            onChange={(e) => toggleSelectAllSteps(e.target.checked)}
+                            aria-label="Select all steps"
+                          />
+                        </th>
+                        <th className="w-20 px-3 py-2.5">#</th>
+                        <th className="px-3 py-2.5">Instruction</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(() => {
+                        let stepNum = 0;
+                        let subNum = 0;
+                        return steps.map((row, idx) => {
+                          if (row.level === 0) { stepNum += 1; subNum = 0; }
+                          else { subNum += 1; }
+                          const displayNum = row.level === 0 ? String(stepNum) : `${stepNum}.${subNum}`;
+                          return (
+                            <tr key={row.id} className="border-t border-rasoi-ink/8 align-top dark:border-white/8">
+                              <td className="px-3 py-2">
+                                <Checkbox
+                                  checked={selectedStepSet.has(row.id)}
+                                  onChange={(e) => toggleSelectStep(row.id, e.target.checked)}
+                                  aria-label={`Select step ${displayNum}`}
+                                />
+                              </td>
+                              <td className={`py-2 text-xs text-rasoi-ink/45 dark:text-white/45 ${row.level === 1 ? 'pl-7 pr-2' : 'px-3'}`}>
+                                <div className="flex items-center gap-1">
+                                  {row.level === 0 && idx > 0 && (
+                                    <Tooltip title="Convert to sub-step">
+                                      <Button
+                                        type="text"
+                                        size="small"
+                                        className="!h-6 !w-6 !min-w-0 !p-0"
+                                        aria-label={`Convert step ${displayNum} to sub-step`}
+                                        icon={<IndentIncrease size={14} />}
+                                        onClick={() => indentStepById(row.id)}
+                                      />
+                                    </Tooltip>
+                                  )}
+                                  {row.level === 1 && (
+                                    <Tooltip title="Convert to step">
+                                      <Button
+                                        type="text"
+                                        size="small"
+                                        className="!h-6 !w-6 !min-w-0 !p-0"
+                                        aria-label={`Convert sub-step ${displayNum} to step`}
+                                        icon={<IndentDecrease size={14} />}
+                                        onClick={() => outdentStepById(row.id)}
+                                      />
+                                    </Tooltip>
+                                  )}
+                                  <span className="min-w-[1.75rem]">{displayNum}</span>
+                                </div>
+                              </td>
+                              <td className="px-2 py-2">
+                                <MarkdownEditor
+                                  value={row.instruction}
+                                  ariaLabel={`Step ${displayNum} instruction`}
+                                  onChange={(v) => updateStep(idx, { instruction: v })}
+                                  minRows={2}
+                                />
+                              </td>
+                            </tr>
+                          );
+                        });
+                      })()}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </Form>
+
+        <div className="mt-6 flex items-center justify-end gap-2">
+          <Button onClick={() => navigate(-1)}>{t('common.cancel')}</Button>
+          <Button type="primary" loading={saving} onClick={() => void handleSave()}>
+            {isEdit ? t('common.save') : t('common.create')}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,34 @@
+node_modules
+dist
+dist-ssr
+*.local
+.env
+.env.*
+!.env.example
+.DS_Store
+.vite
+*.tsbuildinfo
+
+# Local/sensitive app data and exports
+*.pem
+*.key
+*.p12
+
+# Local database files
+data.db
+*.sqlite
+*.sqlite3
+*.db-shm
+*.db-wal
+*.sqlite-shm
+*.sqlite-wal
+
+# Local JSON data
+data/
+
+# Tauri
+src-tauri/target/
+src-tauri/gen/
+
+# Local implementation plans (not committed)
+plans/

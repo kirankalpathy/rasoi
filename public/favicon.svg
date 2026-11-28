@@ -1,0 +1,204 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="Rasoi app icon">
+  <defs>
+    
+    <clipPath id="tile-clip">
+      <rect x="24" y="36" width="976" height="952" rx="242" ry="242" />
+    </clipPath>
+
+    
+    <linearGradient id="bg-cream" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#F6EFE0" />
+      <stop offset="55%" stop-color="#F3EAD6" />
+      <stop offset="100%" stop-color="#EFE4CE" />
+    </linearGradient>
+
+    
+    <linearGradient id="left-blade-grad" x1="0.2" y1="0.85" x2="0.85" y2="0.15">
+      <stop offset="0%" stop-color="#4B915E" />
+      <stop offset="35%" stop-color="#65A571" />
+      <stop offset="72%" stop-color="#78B580" />
+      <stop offset="100%" stop-color="#85C18B" />
+    </linearGradient>
+
+    
+    <linearGradient id="right-blade-grad" x1="0.3" y1="0.92" x2="0.85" y2="0.08">
+      <stop offset="0%" stop-color="#25623F" />
+      <stop offset="35%" stop-color="#387D4F" />
+      <stop offset="68%" stop-color="#4C9360" />
+      <stop offset="100%" stop-color="#78B580" />
+    </linearGradient>
+
+    
+    <linearGradient id="cross-blade-shade" x1="0.36" y1="0.72" x2="0.84" y2="0.32">
+      <stop offset="0%" stop-color="#15442A" stop-opacity="0.36" />
+      <stop offset="32%" stop-color="#15442A" stop-opacity="0.14" />
+      <stop offset="70%" stop-color="#15442A" stop-opacity="0.02" />
+      <stop offset="100%" stop-color="#15442A" stop-opacity="0" />
+    </linearGradient>
+
+    
+    <linearGradient id="midrib-light" x1="0.2" y1="1" x2="0.8" y2="0">
+      <stop offset="0%" stop-color="#A7DDBB" />
+      <stop offset="50%" stop-color="#BDE9C8" />
+      <stop offset="100%" stop-color="#D4F4DC" />
+    </linearGradient>
+
+    
+    <linearGradient id="midrib-shade" x1="0.2" y1="1" x2="0.8" y2="0">
+      <stop offset="0%" stop-color="#7CC28E" />
+      <stop offset="55%" stop-color="#8FCD9E" />
+      <stop offset="100%" stop-color="#A7DDBB" />
+    </linearGradient>
+
+    
+    <radialGradient id="drop-grad" cx="0.35" cy="0.3" r="0.7">
+      <stop offset="0%" stop-color="#E7F8EB" />
+      <stop offset="55%" stop-color="#A8DAB3" />
+      <stop offset="100%" stop-color="#6EA97C" />
+    </radialGradient>
+
+    
+    <clipPath id="left-lobes-clip">
+      <path d="M 248 776
+               C 190 692 186 580 244 478
+               C 278 510 314 544 348 582
+               C 314 646 280 710 248 776 Z" />
+      <path d="M 352 578
+               C 324 526 298 476 276 428
+               C 298 390 322 354 348 320
+               C 374 368 398 416 420 464
+               C 396 502 374 540 352 578 Z" />
+      <path d="M 424 460
+               C 406 402 392 344 382 288
+               C 444 232 518 184 606 152
+               C 614 186 620 220 624 254
+               C 552 318 486 386 424 460 Z" />
+      <path d="M 628 250
+               C 628 214 630 180 632 146
+               C 686 132 742 132 790 144
+               C 782 152 774 160 764 168
+               C 718 194 672 222 628 250 Z" />
+    </clipPath>
+
+    
+    <clipPath id="right-lobes-clip">
+      <path d="M 790 144
+               C 802 148 810 156 814 170
+               C 834 232 832 294 812 354
+               C 766 372 714 384 656 394
+               C 698 402 742 412 786 422
+               C 766 468 742 512 714 552
+               C 632 542 550 542 456 560
+               C 548 418 652 284 768 162
+               C 776 154 784 148 790 144 Z" />
+      <path d="M 448 574
+               C 536 558 622 566 706 578
+               C 686 606 666 632 644 656
+               C 556 654 468 656 384 676
+               C 404 640 426 606 448 574 Z" />
+      <path d="M 378 690
+               C 434 676 488 678 538 688
+               C 556 702 576 714 600 722
+               C 514 800 416 834 306 830
+               C 328 782 352 736 378 690 Z" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#tile-clip)">
+    
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#bg-cream)" />
+
+    
+    <path d="M 180 1005
+         C 196 922 214 854 238 800
+         C 168 710 164 574 238 446
+         C 250 455 262 464 274 474
+         C 268 455 262 436 256 418
+         C 282 368 316 324 356 286
+         C 362 306 368 327 374 348
+         C 372 322 370 297 368 272
+         C 438 206 522 154 620 122
+         C 686 102 752 102 808 122
+         C 820 128 828 138 834 156
+         C 858 232 856 306 832 374
+         C 796 388 758 398 720 404
+         C 752 412 786 416 818 416
+         C 788 498 740 582 676 664
+         C 642 664 608 664 574 664
+         C 599 674 624 684 648 694
+         C 548 796 428 846 310 842
+         C 288 896 272 952 260 1012
+         C 234 1010 207 1008 180 1005 Z" fill="#163E2B" stroke="#163E2B" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+
+    
+    <g clip-path="url(#left-lobes-clip)">
+      <rect x="170" y="110" width="650" height="700" fill="url(#left-blade-grad)" />
+
+      
+      <path d="M 244 478 C 249 483 255 489 260 494 C 210 588 210 688 258 766 C 253 769 249 771 244 774 C 192 690 188 580 244 478 Z" fill="#A6D5A7" />
+      <path d="M 244 478 C 278 510 312 544 346 578 C 342 581 338 585 334 588 C 302 556 271 525 240 494 C 241 489 243 483 244 478 Z" fill="#A6D5A7" />
+      <path d="M 276 428 C 298 390 322 354 348 320 C 351 326 355 332 358 338 C 332 372 308 408 290 448 C 285 441 281 435 276 428 Z" fill="#A6D5A7" />
+      <path d="M 382 288 C 444 232 518 184 606 152 C 607 158 607 164 608 170 C 524 202 452 248 394 304 C 390 299 386 293 382 288 Z" fill="#A6D5A7" />
+      <path d="M 632 146 C 686 132 742 132 790 144 C 786 148 782 152 778 156 C 734 146 682 146 632 160 C 632 155 632 151 632 146 Z" fill="#A6D5A7" />
+
+      
+      <g fill="#194C33">
+        <path d="M 284 718 C 268 684 250 654 228 624 C 256 646 276 676 294 708 C 291 711 287 715 284 718 Z" />
+        <path d="M 306 672 C 290 634 274 598 256 564 C 280 592 298 628 316 662 C 313 665 309 669 306 672 Z" />
+        <path d="M 366 566 C 344 522 324 478 308 434 C 330 474 352 516 376 556 C 373 559 369 563 366 566 Z" />
+        <path d="M 400 516 C 376 470 354 426 336 382 C 360 422 384 464 410 506 C 407 509 403 513 400 516 Z" />
+        <path d="M 476 422 C 456 378 442 334 432 290 C 448 330 464 374 486 414 C 483 417 479 419 476 422 Z" />
+        <path d="M 506 388 C 486 344 472 302 462 260 C 478 298 494 340 516 380 C 513 383 509 385 506 388 Z" />
+        <path d="M 566 328 C 552 286 544 244 542 202 C 550 242 560 282 576 320 C 573 323 569 325 566 328 Z" />
+        <path d="M 672 224 C 668 198 668 174 672 150 C 674 174 676 198 682 220 C 679 221 675 223 672 224 Z" />
+      </g>
+    </g>
+
+    
+    <g clip-path="url(#right-lobes-clip)">
+      
+      <rect x="300" y="130" width="550" height="720" fill="url(#right-blade-grad)" />
+      
+      <rect x="300" y="130" width="550" height="720" fill="url(#cross-blade-shade)" />
+
+      
+      <g fill="#18482F">
+        <path d="M 704 214 C 736 204 768 196 800 192 C 768 202 736 212 704 222 C 704 219 704 217 704 214 Z" />
+        <path d="M 588 338 C 646 334 704 336 762 342 C 704 342 646 344 588 348 C 588 345 588 341 588 338 Z" />
+        <path d="M 496 468 C 564 464 632 466 700 474 C 632 474 564 474 496 478 C 496 475 496 471 496 468 Z" />
+        <path d="M 430 606 C 496 600 562 602 628 610 C 562 610 496 610 430 616 C 430 613 430 609 430 606 Z" />
+        <path d="M 342 738 C 400 728 458 724 516 726 C 458 732 400 740 342 750 C 342 746 342 742 342 738 Z" />
+      </g>
+    </g>
+
+    
+    <path d="M 180 1005
+         C 224 812 302 638 416 480
+         C 522 336 640 232 764 162
+         C 656 254 550 368 458 512
+         C 350 676 282 838 260 1012
+         C 234 1010 207 1008 180 1005 Z" fill="#163E2B" />
+
+    
+    <path d="M 196 1008
+         C 236 822 312 648 426 490
+         C 528 350 644 240 764 162
+         C 650 248 540 358 444 496
+         C 334 654 260 826 222 1010
+         C 213 1009 205 1009 196 1008 Z" fill="url(#midrib-light)" />
+    <path d="M 222 1010
+         C 260 826 334 654 444 496
+         C 540 358 650 248 764 162
+         C 656 254 550 366 456 506
+         C 346 668 274 836 238 1012
+         C 233 1011 227 1011 222 1010 Z" fill="url(#midrib-shade)" />
+
+    
+    <g transform="translate(758, 254)">
+      <ellipse cx="1" cy="5" rx="16.5" ry="15" fill="#29643F" opacity="0.72" />
+      <circle cx="0" cy="0" r="15.5" fill="url(#drop-grad)" />
+      <ellipse cx="-5" cy="-5" rx="5.5" ry="4" transform="rotate(-28 -5 -5)" fill="#F5FCF7" />
+      <path d="M -9 9 C -4 14 6 13 11 6" stroke="#D8F4DE" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.9" />
+    </g>
+  </g>
+</svg>

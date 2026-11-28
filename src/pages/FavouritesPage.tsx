@@ -1,0 +1,101 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Heart, HeartCrack, Undo2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import PageHeader from '../components/common/PageHeader';
+import RecipeCollection from '../components/recipes/RecipeCollection';
+import { useI18n } from '../i18n';
+import { subscribeDb } from '../services/dbEvents';
+import { deleteRecipe, loadRecipes, restoreRecipe, toggleFavourite } from '../services/recipes';
+import type { Recipe } from '../types/recipe';
+import { useToast } from '../components/common/toast/ToastProvider';
+
+export default function FavouritesPage() {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      setError(null);
+      const data = await loadRecipes();
+      setRecipes(data.filter((r) => r.favourite));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load favourites.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    return subscribeDb(() => { void refresh(); });
+  }, [refresh]);
+
+  const handleToggleFavourite = async (recipe: Recipe) => {
+    try {
+      const updated = await toggleFavourite(recipe.id);
+      if (updated) {
+        if (updated.favourite) {
+          toast.neutral(<>{updated.name} is now a favourite!</>, { icon: <Heart size={18} className="shrink-0 fill-red-500 text-red-500" aria-hidden="true" /> });
+        } else {
+          toast.neutral(<>{updated.name} is removed from your favourites</>, { icon: <HeartCrack size={18} className="shrink-0 text-amber-500" aria-hidden="true" /> });
+        }
+      }
+      void refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not update favourite.');
+    }
+  };
+
+  const handleDelete = async (recipe: Recipe) => {
+    try {
+      await deleteRecipe(recipe.id);
+      toast.success(<>{recipe.name} is deleted</>, {
+        action: {
+          label: 'Undo',
+          icon: <Undo2 size={14} />,
+          onClick: () => {
+            void (async () => {
+              try {
+                await restoreRecipe(recipe);
+                toast.success(<>{recipe.name} is now restored</>);
+                void refresh();
+              } catch (e) {
+                toast.error(e instanceof Error ? e.message : 'Could not restore recipe.');
+              }
+            })();
+          },
+        },
+      });
+      void refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not delete recipe.');
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow={t('nav.group.overview')}
+        title={t('favourites.title')}
+        description={t('favourites.description')}
+      />
+
+      <RecipeCollection
+        recipes={recipes}
+        loading={loading}
+        error={error}
+        storageKey="rasoi:favouritesViewState"
+        emptyTitle={t('favourites.empty.title')}
+        emptyDescription={t('favourites.empty.description')}
+        onOpen={(r) => navigate(`/recipes/${r.id}`)}
+        onEdit={(r) => navigate(`/recipes/${r.id}/edit`)}
+        onDelete={(r) => void handleDelete(r)}
+        onToggleFavourite={(r) => void handleToggleFavourite(r)}
+      />
+    </div>
+  );
+}

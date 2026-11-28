@@ -1,0 +1,459 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/inter/Inter-Variable.ttf') format('truetype-variations');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/inter/Inter-Italic-Variable.ttf') format('truetype-variations');
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --rasoi-primary-rgb: 58 125 82;
+    --rasoi-ink-rgb: 28 42 33;
+    --rasoi-icon-stroke-width: 2.5;
+    --rasoi-icon-scale: 1.1;
+    --rasoi-text-scale: 1.06;
+    --rasoi-font-weight-thin: 200;
+    --rasoi-font-weight-extralight: 300;
+    --rasoi-font-weight-light: 400;
+    --rasoi-font-weight-normal: 500;
+    --rasoi-font-weight-medium: 600;
+    --rasoi-font-weight-semibold: 700;
+    --rasoi-font-weight-bold: 800;
+    --rasoi-font-weight-extrabold: 900;
+    --rasoi-font-weight-black: 900;
+    --rasoi-cream: #F5F1E6;
+    --rasoi-primary: #3A7D52;
+    --rasoi-primary-hover: #2F6A44;
+    --rasoi-accent: #8FC89A;
+    --rasoi-on-primary: #F7FBF8;
+    --rasoi-on-error: #FFF7F2;
+    --rasoi-dark-surface: #1B221D;
+    --rasoi-night: #121812;
+    --rasoi-table-header-bg: #F7F5EE;
+    --rasoi-table-body-bg: #FFFFFF;
+    --rasoi-table-hover-bg: #F2F8F3;
+    --rasoi-role-bg: #FFFFFF;
+    --rasoi-role-bg-muted: #FBFAF5;
+    --rasoi-role-surface: #FFFFFF;
+    --rasoi-role-text: #1C2A21;
+    --rasoi-role-text-secondary: rgba(28, 42, 33, 0.70);
+    --rasoi-role-text-muted: rgba(28, 42, 33, 0.62);
+    --rasoi-role-border: rgba(28, 42, 33, 0.08);
+    --rasoi-info-bg: #EDF5FF;
+    --rasoi-info-border: #ADCCFF;
+    --rasoi-info-accent: #1890FF;
+    --rasoi-info-text: #003A8C;
+    --rasoi-error-bg: #FFF8F8;
+    --rasoi-error-border: #FFB3AE;
+    --rasoi-error-accent: #DB372D;
+    --rasoi-error-text: #8A1A16;
+    --rasoi-warning-bg: #FFF7E6;
+    --rasoi-warning-border: #FFC973;
+    --rasoi-warning-accent: #FA8C16;
+    --rasoi-warning-text: #AD4E00;
+    --rasoi-success-bg: #F2FCEF;
+    --rasoi-success-border: #80DA88;
+    --rasoi-success-accent: #128937;
+    --rasoi-success-text: #00522C;
+  }
+
+  html.dark {
+    color-scheme: dark;
+    --rasoi-dark-text: #F2F5F1;
+    --rasoi-dark-surface: #1B221D;
+    --rasoi-night: #121812;
+    --rasoi-table-header-bg: #171E19;
+    --rasoi-table-body-bg: #1B221D;
+    --rasoi-table-hover-bg: #243028;
+    --rasoi-role-bg: #121812;
+    --rasoi-role-bg-muted: #1B221D;
+    --rasoi-role-surface: #1B221D;
+    --rasoi-role-text: #F2F5F1;
+    --rasoi-role-text-secondary: rgba(242, 245, 241, 0.55);
+    --rasoi-role-text-muted: rgba(242, 245, 241, 0.45);
+    --rasoi-role-border: rgba(255, 255, 255, 0.08);
+    --rasoi-info-bg: #071A2E;
+    --rasoi-info-border: #0E3A66;
+    --rasoi-info-accent: #3C9AE8;
+    --rasoi-info-text: #E6F4FF;
+    --rasoi-error-bg: #2A1215;
+    --rasoi-error-border: #5C1D24;
+    --rasoi-error-accent: #E5484D;
+    --rasoi-error-text: #FFECEE;
+    --rasoi-on-error: #FFF7F2;
+    --rasoi-warning-bg: #2B1900;
+    --rasoi-warning-border: #5E3A00;
+    --rasoi-warning-accent: #F5A623;
+    --rasoi-warning-text: #FFE7BF;
+    --rasoi-success-bg: #0C2511;
+    --rasoi-success-border: #1B4D22;
+    --rasoi-success-accent: #30B651;
+    --rasoi-success-text: #DDF8D8;
+  }
+
+  *,
+  ::before,
+  ::after {
+    border-color: rgb(28 42 33 / 0.08);
+  }
+
+  .dark *,
+  .dark ::before,
+  .dark ::after {
+    border-color: rgb(255 255 255 / 0.08);
+  }
+
+  html {
+    font-size: calc(100% * var(--rasoi-text-scale));
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  *[data-tauri-drag-region] {
+    app-region: drag;
+  }
+
+  body {
+    @apply min-h-screen bg-rasoi-paper font-sans text-rasoi-ink antialiased;
+    font-weight: var(--rasoi-font-weight-normal);
+    text-rendering: optimizeLegibility;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  input,
+  textarea,
+  select,
+  [contenteditable='true'],
+  [contenteditable='plaintext-only'],
+  .ant-input,
+  .ant-input-number-input,
+  .ant-select-selection-search-input,
+  .ant-picker-input > input,
+  .ant-mentions > textarea {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  .dark body {
+    @apply bg-[var(--rasoi-night)] text-[color:var(--rasoi-dark-text)];
+  }
+
+  ::selection {
+    background: rgb(var(--rasoi-primary-rgb) / 0.22);
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--rasoi-primary-rgb) / 0.65);
+    outline-offset: 2px;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+
+  *:hover {
+    scrollbar-color: rgb(var(--rasoi-primary-rgb) / 0.3) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: transparent;
+    background-clip: content-box;
+    border: 3px solid transparent;
+    border-radius: 999px;
+  }
+
+  *:hover::-webkit-scrollbar-thumb {
+    background: rgb(var(--rasoi-primary-rgb) / 0.28);
+    background-clip: content-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--rasoi-primary-rgb) / 0.45);
+    background-clip: content-box;
+  }
+}
+
+.lucide {
+  stroke-width: var(--rasoi-icon-stroke-width);
+  scale: var(--rasoi-icon-scale);
+}
+
+.ant-tag {
+  font-weight: var(--rasoi-font-weight-medium);
+}
+
+@layer components {
+  .rasoi-card {
+    @apply overflow-hidden rounded-2xl border border-rasoi-ink/10 bg-white shadow-rasoi dark:border-white/10 dark:bg-[var(--rasoi-dark-surface)];
+    color: var(--rasoi-role-text);
+  }
+
+  .rasoi-label {
+    @apply font-mono text-[0.625rem] font-medium uppercase tracking-[0.18em];
+    color: var(--rasoi-role-text-muted);
+  }
+
+  .rasoi-value {
+    @apply font-mono tabular-nums tracking-[-0.02em];
+  }
+
+  .rasoi-mono {
+    font-family: Inter, "Inter Variable", system-ui, sans-serif;
+  }
+
+  .rasoi-button {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-rasoi-ink/10 bg-white px-3 py-2 text-xs font-medium text-rasoi-ink transition-colors hover:border-rasoi-primary/40 hover:bg-rasoi-primary/[0.06] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-[color:var(--rasoi-dark-text)] dark:hover:border-rasoi-primary/50 dark:hover:bg-rasoi-primary/10;
+  }
+
+  .rasoi-button-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-rasoi-primary bg-rasoi-primary px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[var(--rasoi-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .ant-btn { font-family: inherit; }
+
+  .ant-form-item-label > label {
+    @apply text-[0.6875rem] font-medium !text-rasoi-ink/70 dark:!text-white/50;
+  }
+
+  .ant-modal-title { @apply tracking-[-0.02em]; }
+
+  .rasoi-card .ant-table { background: transparent; }
+  .rasoi-card .ant-table-thead > tr > th,
+  .rasoi-card .ant-table-tbody > tr > td,
+  .rasoi-card .ant-table-summary > tr > td {
+    -webkit-user-select: none;
+    user-select: none;
+    vertical-align: middle;
+  }
+  .rasoi-card .ant-table-container {
+    border-inline-start: 0 !important;
+    border-inline-end: 0 !important;
+    border-top: 0 !important;
+    border-start-start-radius: 0 !important;
+    border-start-end-radius: 0 !important;
+  }
+  .rasoi-card .ant-table-thead > tr > th {
+    @apply font-mono text-[0.5625rem] uppercase tracking-[0.14em];
+    border-radius: 0 !important;
+  }
+  .rasoi-card .ant-table-thead > tr > th::before { display: none !important; }
+  .rasoi-card .ant-table-tbody > tr > td { @apply align-middle; }
+}
+
+@layer utilities {
+  html:not(.dark) .text-rasoi-ink\/25 { color: rgb(var(--rasoi-ink-rgb) / 0.45); }
+  html:not(.dark) .text-rasoi-ink\/30 { color: rgb(var(--rasoi-ink-rgb) / 0.50); }
+  html:not(.dark) .text-rasoi-ink\/35 { color: rgb(var(--rasoi-ink-rgb) / 0.56); }
+  html:not(.dark) .text-rasoi-ink\/40 { color: rgb(var(--rasoi-ink-rgb) / 0.60); }
+  html:not(.dark) .text-rasoi-ink\/45 { color: rgb(var(--rasoi-ink-rgb) / 0.64); }
+  html:not(.dark) .text-rasoi-ink\/50 { color: rgb(var(--rasoi-ink-rgb) / 0.67); }
+  html:not(.dark) .text-rasoi-ink\/55 { color: rgb(var(--rasoi-ink-rgb) / 0.70); }
+  html:not(.dark) .text-rasoi-ink\/60 { color: rgb(var(--rasoi-ink-rgb) / 0.72); }
+  html:not(.dark) .text-rasoi-ink\/65 { color: rgb(var(--rasoi-ink-rgb) / 0.74); }
+  html:not(.dark) .text-rasoi-ink\/70 { color: rgb(var(--rasoi-ink-rgb) / 0.76); }
+  html:not(.dark) .text-rasoi-ink\/75 { color: rgb(var(--rasoi-ink-rgb) / 0.78); }
+  html:not(.dark) .text-rasoi-ink\/80 { color: rgb(var(--rasoi-ink-rgb) / 0.82); }
+  html:not(.dark) .text-rasoi-ink\/85 { color: rgb(var(--rasoi-ink-rgb) / 0.86); }
+}
+
+.ant-message { pointer-events: none; }
+.ant-message .ant-message-notice { padding: 6px 0; }
+.ant-message .ant-message-notice-content {
+  pointer-events: auto;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px !important;
+  border-radius: 14px !important;
+  border: none !important;
+  box-shadow: 0 18px 40px -18px rgba(28, 42, 33, 0.35), 0 8px 18px -10px rgba(28, 42, 33, 0.2) !important;
+  font-family: Inter, "Inter Variable", system-ui, sans-serif;
+  font-size: 0.8125rem;
+  font-weight: var(--rasoi-font-weight-semibold);
+  line-height: 1.35;
+  max-width: min(420px, calc(100vw - 32px));
+  color: #ffffff !important;
+}
+.ant-message .ant-message-notice-content .anticon,
+.ant-message .ant-message-notice-content span { color: #ffffff !important; }
+.ant-message .ant-message-success .ant-message-notice-content { background: #34C759 !important; }
+.ant-message .ant-message-error .ant-message-notice-content { background: #FF3B30 !important; }
+.ant-message .ant-message-warning .ant-message-notice-content { background: #FF9500 !important; }
+.ant-message .ant-message-info .ant-message-notice-content,
+.ant-message .ant-message-loading .ant-message-notice-content { background: #007AFF !important; }
+.ant-message .ant-message-custom-content { display: inline-flex; align-items: center; gap: 10px; }
+
+/* Pagination - match Folio's compact, centered style */
+.ant-pagination,
+.ant-table-wrapper .ant-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 0.75rem;
+}
+.ant-pagination .ant-pagination-total-text,
+.ant-table-wrapper .ant-pagination .ant-pagination-total-text {
+  order: -1;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-inline-end: 0 !important;
+  font-size: 0.75rem;
+  color: rgba(28, 42, 33, 0.55);
+}
+html.dark .ant-pagination .ant-pagination-total-text,
+html.dark .ant-table-wrapper .ant-pagination .ant-pagination-total-text {
+  color: rgba(255, 255, 255, 0.5);
+}
+.ant-pagination .ant-pagination-item,
+.ant-pagination .ant-pagination-prev .ant-pagination-item-link,
+.ant-pagination .ant-pagination-next .ant-pagination-item-link,
+.ant-pagination .ant-pagination-jump-prev .ant-pagination-item-link,
+.ant-pagination .ant-pagination-jump-next .ant-pagination-item-link {
+  font-size: 0.75rem;
+  min-width: 28px;
+  height: 28px;
+  line-height: 26px;
+  border-radius: 8px;
+}
+.ant-pagination .ant-pagination-prev,
+.ant-pagination .ant-pagination-next,
+.ant-pagination .ant-pagination-jump-prev,
+.ant-pagination .ant-pagination-jump-next {
+  min-width: 28px;
+  height: 28px;
+  line-height: 28px;
+}
+
+/* Subtle dropdown shadow (Folio-like) */
+.ant-select-dropdown,
+.ant-dropdown .ant-dropdown-menu,
+.ant-picker-dropdown .ant-picker-panel-container {
+  box-shadow: 0 8px 24px -8px rgba(28, 42, 33, 0.18), 0 2px 8px -2px rgba(28, 42, 33, 0.08) !important;
+}
+html.dark .ant-select-dropdown,
+html.dark .ant-dropdown .ant-dropdown-menu,
+html.dark .ant-picker-dropdown .ant-picker-panel-container {
+  box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.45), 0 2px 8px -2px rgba(0, 0, 0, 0.3) !important;
+}
+
+/* Allow rich select option content (e.g. skill level tag + description) */
+.ant-select-dropdown .ant-select-item-option-content {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+}
+
+@media print {
+  body {
+    background: #fff !important;
+  }
+  .lg\:pl-\[80px\],
+  .lg\:pl-\[264px\] {
+    padding-left: 0 !important;
+  }
+  main {
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+  .rasoi-card {
+    box-shadow: none !important;
+    border: 1px solid #e5e7eb !important;
+  }
+}
+
+/* Checkbox visibility/contrast in dark mode (AntD 6 puts the box + checkmark on `.ant-checkbox`). */
+html.dark .ant-checkbox-wrapper .ant-checkbox,
+.dark .ant-checkbox-wrapper .ant-checkbox {
+  background-color: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.4) !important;
+}
+html.dark .ant-checkbox-wrapper .ant-checkbox-checked:not(.ant-checkbox-disabled),
+.dark .ant-checkbox-wrapper .ant-checkbox-checked:not(.ant-checkbox-disabled) {
+  background-color: var(--rasoi-primary) !important;
+  border-color: var(--rasoi-primary) !important;
+}
+html.dark .ant-checkbox-wrapper .ant-checkbox-checked:not(.ant-checkbox-disabled)::after,
+.dark .ant-checkbox-wrapper .ant-checkbox-checked:not(.ant-checkbox-disabled)::after {
+  border-color: var(--rasoi-on-primary) !important;
+  border-top: 0 !important;
+  border-inline-start: 0 !important;
+  opacity: 1 !important;
+}
+html.dark .ant-checkbox-wrapper .ant-checkbox-checked:not(.ant-checkbox-disabled):hover,
+.dark .ant-checkbox-wrapper .ant-checkbox-checked:not(.ant-checkbox-disabled):hover {
+  background-color: var(--rasoi-primary-hover) !important;
+  border-color: var(--rasoi-primary-hover) !important;
+}
+html.dark .ant-checkbox-wrapper .ant-checkbox-indeterminate:not(.ant-checkbox-disabled),
+.dark .ant-checkbox-wrapper .ant-checkbox-indeterminate:not(.ant-checkbox-disabled) {
+  background-color: var(--rasoi-primary) !important;
+  border-color: var(--rasoi-primary) !important;
+}
+html.dark .ant-checkbox-wrapper .ant-checkbox-indeterminate:not(.ant-checkbox-disabled)::after,
+.dark .ant-checkbox-wrapper .ant-checkbox-indeterminate:not(.ant-checkbox-disabled)::after {
+  background-color: var(--rasoi-on-primary) !important;
+  border: 0 !important;
+  opacity: 1 !important;
+}
+html.dark .ant-checkbox-wrapper .ant-checkbox-checked.ant-checkbox-disabled,
+.dark .ant-checkbox-wrapper .ant-checkbox-checked.ant-checkbox-disabled,
+html.dark .ant-checkbox-wrapper .ant-checkbox-indeterminate.ant-checkbox-disabled,
+.dark .ant-checkbox-wrapper .ant-checkbox-indeterminate.ant-checkbox-disabled {
+  background-color: var(--rasoi-role-bg-muted) !important;
+  border-color: var(--rasoi-role-border) !important;
+}
+html.dark .ant-checkbox-wrapper .ant-checkbox-checked.ant-checkbox-disabled::after,
+.dark .ant-checkbox-wrapper .ant-checkbox-checked.ant-checkbox-disabled::after {
+  border-color: var(--rasoi-role-text-secondary) !important;
+  opacity: 1 !important;
+}
+html.dark .ant-checkbox-wrapper .ant-checkbox-indeterminate.ant-checkbox-disabled::after,
+.dark .ant-checkbox-wrapper .ant-checkbox-indeterminate.ant-checkbox-disabled::after {
+  background-color: var(--rasoi-role-text-secondary) !important;
+  opacity: 1 !important;
+}
+html.dark .ant-checkbox-wrapper:not(.ant-checkbox-wrapper-disabled):hover .ant-checkbox:not(.ant-checkbox-checked):not(.ant-checkbox-indeterminate),
+html.dark .ant-checkbox-wrapper .ant-checkbox:not(.ant-checkbox-checked):not(.ant-checkbox-indeterminate):hover,
+.dark .ant-checkbox-wrapper:not(.ant-checkbox-wrapper-disabled):hover .ant-checkbox:not(.ant-checkbox-checked):not(.ant-checkbox-indeterminate),
+.dark .ant-checkbox-wrapper .ant-checkbox:not(.ant-checkbox-checked):not(.ant-checkbox-indeterminate):hover {
+  border-color: var(--rasoi-accent) !important;
+}
+html.dark .ant-checkbox-wrapper .ant-checkbox:has(.ant-checkbox-input:focus-visible),
+.dark .ant-checkbox-wrapper .ant-checkbox:has(.ant-checkbox-input:focus-visible) {
+  border-color: var(--rasoi-accent) !important;
+}
+html.dark .ant-checkbox-wrapper,
+html.dark .ant-checkbox-wrapper .ant-checkbox-label,
+.dark .ant-checkbox-wrapper,
+.dark .ant-checkbox-wrapper .ant-checkbox-label {
+  color: var(--rasoi-role-text) !important;
+}
+html.dark .ant-checkbox-wrapper.ant-checkbox-wrapper-disabled,
+html.dark .ant-checkbox-wrapper.ant-checkbox-wrapper-disabled .ant-checkbox-label,
+.dark .ant-checkbox-wrapper.ant-checkbox-wrapper-disabled,
+.dark .ant-checkbox-wrapper.ant-checkbox-wrapper-disabled .ant-checkbox-label {
+  color: var(--rasoi-role-text-muted) !important;
+}
