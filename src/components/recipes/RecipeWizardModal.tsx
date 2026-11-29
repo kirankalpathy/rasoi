@@ -232,6 +232,7 @@ export default function RecipeWizardModal({ open, recipe, onClose, onSaved }: Re
         cookTimeMinutes: recipe?.cookTimeMinutes ?? 0,
         ingredients: recipe?.ingredients ?? [],
         steps: recipe?.steps ?? [],
+        servedWith: recipe?.servedWith ?? [],
       };
       const saved = isEdit && recipe ? await updateRecipe(recipe.id, input) : await createRecipe(input);
       if (saved) onSaved(saved);
@@ -269,18 +270,18 @@ export default function RecipeWizardModal({ open, recipe, onClose, onSaved }: Re
                   const name = file.name.toLowerCase();
                   const extOk = ['.png', '.jpg', '.jpeg', '.webp', '.svg'].some((ext) => name.endsWith(ext));
                   if (!allowed.includes(file.type) && !extOk) {
-                    toast.error('This file is currently not supported');
+                    toast.error(t('recipes.imageUnsupported'));
                     return Upload.LIST_IGNORE;
                   }
                   if (file.size > 1024 * 1024) {
-                    toast.error('Please select an image under 1MB');
+                    toast.error(t('recipes.imageTooLarge'));
                     return Upload.LIST_IGNORE;
                   }
                   try {
                     const dataUrl = await toDataUrl(file);
                     setImageDataUrl(dataUrl);
                   } catch {
-                    toast.error('Could not read image.');
+                    toast.error(t('recipes.imageError'));
                   }
                   return Upload.LIST_IGNORE;
                 }}
@@ -290,7 +291,7 @@ export default function RecipeWizardModal({ open, recipe, onClose, onSaved }: Re
                   : 'group relative flex h-44 w-full cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-rasoi-ink/15 bg-rasoi-ink/[0.02] transition-colors hover:border-rasoi-primary/40 hover:bg-rasoi-primary/[0.03] dark:border-white/15 dark:bg-white/[0.02] dark:hover:border-rasoi-accent/40 dark:hover:bg-rasoi-accent/[0.04]'
                 }>
                   {imageDataUrl ? (
-                    <img src={imageDataUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                    <img draggable={false} src={imageDataUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
                   ) : (
                     <div className="absolute inset-0 flex items-center justify-center text-rasoi-ink/10 dark:text-white/10">
                       <UtensilsCrossed size={64} />

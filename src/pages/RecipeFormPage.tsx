@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, Button, Checkbox, Form, Input, InputNumber, Modal, Select, Tag, Tooltip, Upload } from 'antd';
-import { AlertTriangle, ArrowDown, ArrowUp, ChefHat, ChevronsRight, ClipboardList, Clock, IndentDecrease, IndentIncrease, Plus, ShoppingBasket, Trash2, Undo2, Upload as UploadIcon, UtensilsCrossed, X } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, ChefHat, ChevronsRight, ClipboardList, Clock, IndentDecrease, IndentIncrease, Link2, Plus, ShoppingBasket, Star, Trash2, Undo2, Upload as UploadIcon, UtensilsCrossed, X } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader';
 import { COURSE_OPTIONS, CUSTOM_CUISINE_COLOR, CUSTOM_CUISINE_ICON, DEFAULT_CUISINE_OPTIONS, DEFAULT_CUISINES, DIETARY_CATEGORY_OPTIONS, MEASURE_OPTIONS, SKILL_LEVEL_OPTIONS } from '../config/recipeConfig';
 import { useI18n } from '../i18n';
 import { addCuisine, createRecipe, deleteCuisineAndReassign, getRecipe, loadCuisines, loadRecipes, updateRecipe } from '../services/recipes';
-import { Course, DietaryCategory, SkillLevel, type Ingredient, type Recipe, type RecipeInput, type RecipeStep } from '../types/recipe';
+import { Course, DietaryCategory, SkillLevel, type Ingredient, type Recipe, type RecipeInput, type RecipeStep, type ServedWithItem } from '../types/recipe';
 import { useToast } from '../components/common/toast/ToastProvider';
+import { useUnsavedChangesPrompt } from '../hooks/useUnsavedChangesPrompt';
 import { formatDurationMinutes } from '../utils/time';
 import MarkdownEditor from '../components/common/MarkdownEditor';
 import { getTagColorProps } from '../utils/color';
@@ -112,11 +113,30 @@ export default function RecipeFormPage() {
   const [yieldCount, setYieldCount] = useState<number>(1);
   const [prepTimeMinutes, setPrepTimeMinutes] = useState<number>(0);
   const [cookTimeMinutes, setCookTimeMinutes] = useState<number>(0);
+  const [servedWith, setServedWith] = useState<ServedWithItem[]>([]);
+  const [allRecipes, setAllRecipes] = useState<Recipe[]>([]);
   const [ingredients, setIngredients] = useState<IngredientRow[]>(() => ensureTrailingEmptyRow([]));
   const [selectedIngredientIds, setSelectedIngredientIds] = useState<string[]>([]);
   const ingredientsHistoryRef = useRef<IngredientRow[][]>([]);
   const [canUndoIngredients, setCanUndoIngredients] = useState(false);
   const [steps, setSteps] = useState<StepRow[]>(() => ensureTrailingEmptyStepRow([]));
+  const hydratedRef = useRef(false);
+  const initialSnapshotRef = useRef('');
+  const [formTick, setFormTick] = useState(0);
+  const currentSnapshot = useMemo(() => {
+    const vals = form.getFieldsValue();
+    return JSON.stringify({
+      vals,
+      imageDataUrl: imageDataUrl ?? '',
+      servings, yieldCount, prepTimeMinutes, cookTimeMinutes,
+      ingredients: ingredients.filter(hasIngredientContent).map(({ id, ...r }) => r),
+      steps: steps.filter(hasStepContent).map(({ id, ...r }) => r),
+      servedWith,
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form, formTick, imageDataUrl, servings, yieldCount, prepTimeMinutes, cookTimeMinutes, ingredients, steps, servedWith]);
+  const isDirty = hydratedRef.current && initialSnapshotRef.current !== '' && initialSnapshotRef.current !== '__saved__' && currentSnapshot !== initialSnapshotRef.current;
+  useUnsavedChangesPrompt(isDirty);
   const [selectedStepIds, setSelectedStepIds] = useState<string[]>([]);
   const stepsHistoryRef = useRef<StepRow[][]>([]);
   const [canUndoSteps, setCanUndoSteps] = useState(false);
@@ -129,6 +149,8 @@ export default function RecipeFormPage() {
         const [allCuisines, recipes] = await Promise.all([loadCuisines(), loadRecipes()]);
         setCuisines(allCuisines);
         const seen = new Set<string>();
+        const allRecipesData = await loadRecipes();
+        setAllRecipes(allRecipesData);
         const recent: string[] = [];
         for (const r of recipes) {
           const c = r.cuisine?.trim();
@@ -150,6 +172,7 @@ export default function RecipeFormPage() {
             setYieldCount(existing.yieldCount ?? 1);
             setPrepTimeMinutes(existing.prepTimeMinutes ?? 0);
             setCookTimeMinutes(existing.cookTimeMinutes ?? 0);
+            setServedWith(existing.servedWith ?? []);
             setIngredients(ensureTrailingEmptyRow((existing.ingredients ?? []).map((r) => ({ ...r, id: rowId() }))));
             setSelectedIngredientIds([]);
             ingredientsHistoryRef.current = [];
@@ -171,6 +194,7 @@ export default function RecipeFormPage() {
           setYieldCount(1);
           setPrepTimeMinutes(0);
           setCookTimeMinutes(0);
+          setServedWith([]);
           setIngredients(ensureTrailingEmptyRow([]));
           setSelectedIngredientIds([]);
           ingredientsHistoryRef.current = [];
@@ -187,6 +211,8 @@ export default function RecipeFormPage() {
             dietaryCategory: DietaryCategory.Other,
           });
         }
+      } catch (e) {
+        console.error('Failed to load recipe form', e);
       } finally {
         setLoading(false);
       }
@@ -657,14 +683,19 @@ export default function RecipeFormPage() {
   const handleSave = async () => {
     try {
       const values = await form.validateFields();
+      const invalidIngredient = ingredients.find((r) => !r.ingredient.trim() && (r.quantity !== null || !!r.measure || !!r.comments.trim()));
+      if (invalidIngredient) {
+        toast.error(t('recipes.ingredientNameRequired'));
+        return;
+      }
       const validIngredients = ingredients.filter(hasIngredientContent);
       const validSteps = steps.filter(hasStepContent);
       if (validIngredients.length < 1) {
-        toast.error('Please add at least one ingredient.');
+        toast.error(t('recipes.ingredientRequired'));
         return;
       }
       if (validSteps.length < 1) {
-        toast.error('Please add at least one instruction.');
+        toast.error(t('recipes.instructionRequired'));
         return;
       }
 
@@ -685,11 +716,14 @@ export default function RecipeFormPage() {
             cookTimeMinutes: Math.min(360, Math.max(0, Math.floor(cookTimeMinutes || 0))),
             ingredients: ingredients.filter(hasIngredientContent).map(({ id: _id, ...rest }) => rest),
             steps: steps.filter(hasStepContent).map(({ id: _id, ...rest }) => rest),
+            servedWith: servedWith.filter((x) => x.name.trim()).map((x) => (x.recipeId ? { recipeId: x.recipeId, name: x.name.trim() } : { name: x.name.trim() })),
           };
           const saved = isEdit && recipe ? await updateRecipe(recipe.id, input) : await createRecipe(input);
           if (saved) {
-            toast.success(<>{saved.name} saved</>);
-            navigate('/recipes');
+            toast.success(t('recipes.saved', { recipe: saved.name }));
+            initialSnapshotRef.current = '__saved__';
+            hydratedRef.current = false;
+            navigate(`/recipes/${saved.id}`);
           }
         } finally {
           setSaving(false);
@@ -698,11 +732,11 @@ export default function RecipeFormPage() {
 
       if (prepTimeMinutes + cookTimeMinutes < 1) {
         Modal.confirm({
-          title: 'No prep or cooking time',
+          title: t('recipes.noTimeTitle'),
           icon: <AlertTriangle size={20} className="text-amber-500" />,
-          content: 'Are you sure that this recipe requires no time for prep & cooking?',
-          okText: 'Proceed',
-          cancelText: 'Cancel',
+          content: t('recipes.noTimeContent'),
+          okText: t('common.proceed'),
+          cancelText: t('common.cancel'),
           onOk: () => { void saveRecipe(); },
         });
         return;
@@ -726,7 +760,7 @@ export default function RecipeFormPage() {
       />
 
       <div className="rasoi-card p-4 sm:p-5">
-        <Form<FormValues> form={form} layout="vertical" requiredMark className="[&_.ant-form-item]:!mb-1.5 [&_.ant-form-item-label]:!pb-0 [&_.ant-form-item-label>label]:!text-[13px]">
+        <Form<FormValues> form={form} layout="vertical" requiredMark onValuesChange={() => setFormTick((t) => t + 1)} className="[&_.ant-form-item]:!mb-1.5 [&_.ant-form-item-label]:!pb-0 [&_.ant-form-item-label>label]:!text-[13px]">
           <div className="space-y-3">
             <section className="rounded-xl border border-rasoi-ink/10 p-4 dark:border-white/10">
               <div className="mb-3"><span className="inline-flex items-center gap-2 text-sm font-semibold text-rasoi-role-text"><ClipboardList size={16} className="text-sky-600 dark:text-sky-400" />Overview</span></div>
@@ -859,18 +893,18 @@ export default function RecipeFormPage() {
                   const name = file.name.toLowerCase();
                   const extOk = ['.png', '.jpg', '.jpeg', '.webp', '.svg'].some((ext) => name.endsWith(ext));
                   if (!allowed.includes(file.type) && !extOk) {
-                    toast.error('This file is currently not supported');
+                    toast.error(t('recipes.imageUnsupported'));
                     return Upload.LIST_IGNORE;
                   }
                   if (file.size > 1024 * 1024) {
-                    toast.error('Please select an image under 1MB');
+                    toast.error(t('recipes.imageTooLarge'));
                     return Upload.LIST_IGNORE;
                   }
                   try {
                     const dataUrl = await toDataUrl(file);
                     setImageDataUrl(dataUrl);
                   } catch {
-                    toast.error('Could not read image.');
+                    toast.error(t('recipes.imageError'));
                   }
                   return Upload.LIST_IGNORE;
                 }}
@@ -880,7 +914,7 @@ export default function RecipeFormPage() {
                   : 'group relative flex h-28 w-full md:h-full md:min-h-[220px] cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-rasoi-ink/15 bg-rasoi-ink/[0.02] transition-colors hover:border-rasoi-primary/40 hover:bg-rasoi-primary/[0.03] dark:border-white/15 dark:bg-white/[0.02] dark:hover:border-rasoi-accent/40 dark:hover:bg-rasoi-accent/[0.04]'
                 }>
                   {imageDataUrl ? (
-                    <img src={imageDataUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                    <img draggable={false} src={imageDataUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
                   ) : (
                     <div className="absolute inset-0 flex items-center justify-center text-rasoi-ink/10 dark:text-white/10">
                       <UtensilsCrossed size={64} />
@@ -975,7 +1009,7 @@ export default function RecipeFormPage() {
               </div>
             </section>
             <section className="rounded-xl border border-rasoi-ink/10 p-4 dark:border-white/10">
-              <div className="mb-3"><span className="inline-flex items-center gap-2 text-sm font-semibold text-rasoi-role-text"><ShoppingBasket size={16} className="text-emerald-600 dark:text-emerald-400" />Ingredients</span></div>
+              <div className="mb-3"><span className="inline-flex items-center gap-2 text-sm font-semibold text-rasoi-role-text"><ShoppingBasket size={16} className="text-rasoi-primary dark:text-rasoi-primary-hover" />Ingredients</span></div>
               <div className="space-y-0">
 
               <div className="-mt-1 flex items-center justify-end gap-1">
@@ -1032,6 +1066,7 @@ export default function RecipeFormPage() {
                             indeterminate={someSelected}
                             onChange={(e) => toggleSelectAllIngredients(e.target.checked)}
                             aria-label="Select all ingredients"
+                            tabIndex={-1}
                           />
                         </th>
                         <th className="w-8 px-1.5 py-1.5">#</th>
@@ -1039,7 +1074,6 @@ export default function RecipeFormPage() {
                         <th className="w-16 px-1.5 py-1.5">Qty</th>
                         <th className="w-28 px-1.5 py-1.5">Measure</th>
                         <th className="px-1.5 py-1.5">Comments</th>
-                        <th className="w-14 px-1.5 py-1.5 text-center">Main?</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1050,15 +1084,39 @@ export default function RecipeFormPage() {
                               checked={selectedSet.has(row.id)}
                               onChange={(e) => toggleSelectIngredient(row.id, e.target.checked)}
                               aria-label={`Select ingredient ${idx + 1}`}
+                              tabIndex={-1}
                             />
                           </td>
                           <td className="px-1.5 py-0.5 text-xs text-rasoi-ink/45 dark:text-white/45">{idx + 1}</td>
                           <td className="px-1.5 py-1">
-                            <Input
-                              size="small"
-                              value={row.ingredient}
-                              onChange={(e) => updateIngredient(idx, { ingredient: e.target.value })}
-                            />
+                            <div className="flex items-center gap-1">
+                              <Tooltip title={row.isMainIngredient ? 'Star Ingredient' : 'Mark as Star Ingredient'}>
+                                <button
+                                  type="button"
+                                  tabIndex={-1}
+                                  aria-label={row.isMainIngredient ? `Remove Star Ingredient from ingredient ${idx + 1}` : `Mark ingredient ${idx + 1} as Star Ingredient`}
+                                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition hover:bg-amber-400/10"
+                                  onClick={() => {
+                                    const checked = !row.isMainIngredient;
+                                    if (checked) {
+                                      const mainCount = ingredients.filter((r) => r.isMainIngredient).length;
+                                      if (mainCount >= 3) {
+                                        toast.error(t('recipes.mainIngredientLimit'));
+                                        return;
+                                      }
+                                    }
+                                    updateIngredient(idx, { isMainIngredient: checked });
+                                  }}
+                                >
+                                  <Star size={16} className={row.isMainIngredient ? 'fill-amber-400 text-amber-500' : 'text-rasoi-ink/30 dark:text-white/30'} />
+                                </button>
+                              </Tooltip>
+                              <Input
+                                size="small"
+                                value={row.ingredient}
+                                onChange={(e) => updateIngredient(idx, { ingredient: e.target.value })}
+                              />
+                            </div>
                           </td>
                           <td className="px-1.5 py-1">
                             <InputNumber
@@ -1113,23 +1171,6 @@ export default function RecipeFormPage() {
                               size="small"
                               value={row.comments}
                               onChange={(e) => updateIngredient(idx, { comments: e.target.value })}
-                            />
-                          </td>
-                          <td className="px-1.5 py-0.5 text-center">
-                            <Checkbox
-                              checked={row.isMainIngredient}
-                              onChange={(e) => {
-                                const checked = e.target.checked;
-                                if (checked) {
-                                  const mainCount = ingredients.filter((r) => r.isMainIngredient).length;
-                                  if (mainCount >= 3) {
-                                    toast.error('A maximum of 3 ingredients can be marked as main ingredient');
-                                    return;
-                                  }
-                                }
-                                updateIngredient(idx, { isMainIngredient: checked });
-                              }}
-                              aria-label={`Mark ingredient ${idx + 1} as main ingredient`}
                             />
                           </td>
                         </tr>
@@ -1266,6 +1307,86 @@ export default function RecipeFormPage() {
                 </div>
               </div>
               </div>
+            </section>
+            <section className="rounded-xl border border-rasoi-ink/10 p-4 dark:border-white/10">
+              <div className="mb-3"><span className="inline-flex items-center gap-2 text-sm font-semibold text-rasoi-role-text"><Link2 size={16} className="text-sky-600 dark:text-sky-400" />Served With</span></div>
+              <p className="mb-3 text-xs text-rasoi-ink/50 dark:text-white/45">Add dishes this recipe is served with. Select existing recipes or type a name and press Enter.</p>
+              <Select
+                mode="tags"
+                className="w-full"
+                placeholder="Select or type dishes..."
+                value={servedWith.map((x) => x.recipeId ? `__id__:${x.recipeId}` : `__name__:${x.name}`)}
+                onChange={(vals) => {
+                  const next: ServedWithItem[] = [];
+                  const seen = new Set<string>();
+                  for (const v of vals as string[]) {
+                    if (typeof v !== 'string') continue;
+                    if (v.startsWith('__id__:')) {
+                      const rid = v.slice('__id__:'.length);
+                      const r = allRecipes.find((ar) => ar.id === rid);
+                      if (!r) continue;
+                      const key = `id:${rid}`;
+                      if (seen.has(key)) continue;
+                      seen.add(key);
+                      next.push({ recipeId: rid, name: r.name });
+                    } else {
+                      const name = (v.startsWith('__name__:') ? v.slice('__name__:'.length) : v).trim();
+                      if (!name) continue;
+                      // if typed name matches existing recipe, link it
+                      const match = allRecipes.find((ar) => ar.id !== recipe?.id && ar.name.trim().toLowerCase() === name.toLowerCase());
+                      if (match) {
+                        const key = `id:${match.id}`;
+                        if (seen.has(key)) continue;
+                        seen.add(key);
+                        next.push({ recipeId: match.id, name: match.name });
+                      } else {
+                        const key = `name:${name.toLowerCase()}`;
+                        if (seen.has(key)) continue;
+                        seen.add(key);
+                        next.push({ name });
+                      }
+                    }
+                  }
+                  setServedWith(next);
+                }}
+                options={(() => {
+                  const opts: { label: string; value: string }[] = [];
+                  const seen = new Set<string>();
+                  for (const r of allRecipes) {
+                    if (r.id === recipe?.id) continue;
+                    const v = `__id__:${r.id}`;
+                    if (seen.has(v)) continue;
+                    seen.add(v);
+                    opts.push({ label: r.name, value: v });
+                  }
+                  for (const r of allRecipes) {
+                    for (const sw of r.servedWith ?? []) {
+                      const name = sw.name?.trim();
+                      if (!name) continue;
+                      const matchesRecipe = allRecipes.some((ar) => ar.id !== recipe?.id && ar.name.trim().toLowerCase() === name.toLowerCase());
+                      if (matchesRecipe) continue;
+                      const v = `__name__:${name}`;
+                      const k = v.toLowerCase();
+                      if (seen.has(k)) continue;
+                      seen.add(k);
+                      opts.push({ label: name, value: v });
+                    }
+                  }
+                  for (const x of servedWith) {
+                    if (x.recipeId) continue;
+                    const name = x.name?.trim();
+                    if (!name) continue;
+                    const v = `__name__:${name}`;
+                    const k = v.toLowerCase();
+                    if (seen.has(k)) continue;
+                    seen.add(k);
+                    opts.push({ label: name, value: v });
+                  }
+                  return opts;
+                })()}
+                optionFilterProp="label"
+                tokenSeparators={[',']}
+              />
             </section>
           </div>
         </Form>

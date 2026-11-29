@@ -1,4 +1,4 @@
-import { BookOpen, FolderOpen, Heart, LayoutGrid, Settings, type LucideIcon } from 'lucide-react';
+import { BookOpen, Heart, LayoutGrid, Settings, LibraryBig, type LucideIcon } from 'lucide-react';
 import type { MessageKey } from '../i18n';
 
 export interface NavItem {
@@ -44,7 +44,7 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/collections',
         label: 'nav.collections',
         description: 'nav.collections.description',
-        icon: FolderOpen,
+        icon: LibraryBig,
       },
     ],
   },

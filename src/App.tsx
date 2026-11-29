@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { App as AntApp, ConfigProvider } from 'antd';
-import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, RouterProvider, createHashRouter, createRoutesFromElements, Route } from 'react-router-dom';
 import { ThemeProvider, useTheme } from './theme/ThemeProvider';
 import { createRasoiTheme } from './theme/antdTheme';
 import { BusyIndicatorProvider } from './components/common/BusyIndicator';
@@ -15,10 +15,33 @@ import RecipeDetailPage from './pages/RecipeDetailPage';
 import RecipeFormPage from './pages/RecipeFormPage';
 import RecipeCookModePage from './pages/RecipeCookModePage';
 import CollectionsPage from './pages/CollectionsPage';
+import CollectionDetailPage from './pages/CollectionDetailPage';
 import FavouritesPage from './pages/FavouritesPage';
 import SettingsPage from './pages/SettingsPage';
 import { useI18n } from './i18n';
+import RouteErrorBoundary from './components/common/RouteErrorBoundary';
 import { SettingsProvider, useSettings } from './context/SettingsContext';
+import { CookModeSettingsProvider } from './context/CookModeSettingsContext';
+
+const router = createHashRouter(
+  createRoutesFromElements(
+    <>
+      <Route path="recipes/:id/cook" element={<RecipeCookModePage />} errorElement={<RouteErrorBoundary />} />
+      <Route element={<Layout />} errorElement={<RouteErrorBoundary />}>
+        <Route index element={<HomePage />} />
+        <Route path="recipes" element={<RecipesPage />} />
+        <Route path="recipes/new" element={<RecipeFormPage />} />
+        <Route path="recipes/:id/edit" element={<RecipeFormPage />} />
+        <Route path="recipes/:id" element={<RecipeDetailPage />} />
+        <Route path="collections" element={<CollectionsPage />} />
+        <Route path="collections/:id" element={<CollectionDetailPage />} />
+        <Route path="favourites" element={<FavouritesPage />} />
+        <Route path="settings" element={<SettingsPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </>
+  )
+);
 
 function BootGate() {
   const [ready, setReady] = useState(false);
@@ -33,24 +56,7 @@ function BootGate() {
     return <AppLoadingScreen message={t('common.loading')} />;
   }
 
-  return (
-    <HashRouter>
-      <Routes>
-        <Route path="recipes/:id/cook" element={<RecipeCookModePage />} />
-        <Route element={<Layout />}>
-          <Route index element={<HomePage />} />
-          <Route path="recipes" element={<RecipesPage />} />
-          <Route path="recipes/new" element={<RecipeFormPage />} />
-          <Route path="recipes/:id/edit" element={<RecipeFormPage />} />
-          <Route path="recipes/:id" element={<RecipeDetailPage />} />
-          <Route path="collections" element={<CollectionsPage />} />
-          <Route path="favourites" element={<FavouritesPage />} />
-          <Route path="settings" element={<SettingsPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Route>
-      </Routes>
-    </HashRouter>
-  );
+  return <RouterProvider router={router} />;
 }
 
 function ThemedApplication() {
@@ -81,7 +87,9 @@ export default function App() {
   return (
     <ThemeProvider>
       <SettingsProvider>
-        <ThemedApplication />
+        <CookModeSettingsProvider>
+          <ThemedApplication />
+        </CookModeSettingsProvider>
       </SettingsProvider>
     </ThemeProvider>
   );

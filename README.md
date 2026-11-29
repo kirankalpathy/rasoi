@@ -1,12 +1,12 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="public/rasoi-icon-inverse.svg">
-  <source media="(prefers-color-scheme: light)" srcset="public/rasoi-icon-color.svg">
-  <img src="public/rasoi-icon-color.svg" width="120" alt="Rasoi Logo">
+  <source media="(prefers-color-scheme: dark)" srcset="public/rasoi-wordmark-inverse.svg">
+  <source media="(prefers-color-scheme: light)" srcset="public/rasoi-wordmark-color.svg">
+  <img src="public/rasoi-wordmark-color.svg" width="220" alt="Rasoi">
 </picture>
 
 # Rasoi
 
-**Personal Notes & Recipes for your kitchen.**
+**The Heart of Your Home Kitchen.**
 
 Rasoi is a local-first desktop recipe app for collecting, organizing, and cooking from your personal recipes. Your data stays on your device in a local SQLite database — no cloud account, no lock-in.
 
@@ -31,20 +31,23 @@ Rasoi is a local-first desktop recipe app for collecting, organizing, and cookin
 
 ### Recipe management
 - **Create and edit recipes** with name, image, cuisine, course, dietary category, skill level, servings/yield, prep/cook time, ingredients, and step-by-step method.
-- **Rich ingredients**: quantity, measure, comments, and main-ingredient marking.
+- **Rich ingredients**: quantity, measure, comments, and **Star Ingredient** marking (up to 3).
 - **Method steps**: clear step ordering, markdown-capable instructions, and substep support.
-- **Validation and safeguards**: required-field validation, delete confirmation, undo/restore toast flow, and helpful time warnings.
+- **Served With**: add multiple served-with items as linked recipes or free text; linked recipes open directly from recipe detail.
+- **Validation and safeguards**: required-field validation, delete confirmation, undo/restore toast flow, unsaved-change confirmation, and helpful time warnings.
 
 ### Organize and discover
 - **Browse recipes** in a responsive card/list experience with search, filters, sort, group, and pagination.
+- **Grouping**: group recipes by fields like Skill Level/Course with group chips/counts and per-group pagination.
 - **Persisted view state** so your browsing preferences are retained.
 - **Favourites** for quick access to go-to recipes.
 - **Collections** to group recipes by occasion, cuisine, meal plan, or any personal system.
+- **Veg Only mode**: global toggle to focus on veg recipes across the app.
 
 ### Cook with confidence
-- **Recipe detail view**: clean layout with key metadata, tags, ingredients, and method.
+- **Recipe detail view**: clean layout with key metadata, tags, ingredients, served-with items, and method.
 - **Cook Mode**: immersive, hands-free cooking flow (see [Cook Mode](#cook-mode)).
-- **PDF export**: export a recipe as a beautifully formatted PDF for printing or sharing.
+- **PDF export**: export a recipe as a beautifully formatted PDF for printing or sharing, including ingredients, method, served-with, and brand styling.
 
 ### Personalize
 - **Appearance settings**: light/dark/system theme, font size, bold text, and display preferences.
@@ -62,13 +65,13 @@ Rasoi is a local-first desktop recipe app for collecting, organizing, and cookin
 Cook Mode is Rasoi’s hands-free, immersive cooking experience designed to keep you focused while you cook.
 
 - **Launch**: open a recipe and click **Cook Mode**.
-- **Intro screen**: shows recipe image/name, a Cook Mode badge, and **Get Started**.
-- **Ingredients checklist**: review ingredients one by one, tap to check them off, and see main ingredients clearly marked. Long lists scroll inside the checklist area.
-- **Step-by-step cooking**: view one method step at a time with large, readable text and progress tracking.
+- **Intro screen**: shows recipe image/name, a Cook Mode badge, and **Get Started**. A note explains that the timer starts when you begin.
+- **Ingredients checklist**: review ingredients one by one, tap to check them off, and see Star Ingredients clearly marked. Long lists scroll inside the checklist area.
+- **Step-by-step cooking**: view one method step at a time with large, readable text and progress tracking. The Rasoi wordmark appears above the recipe name on cooking slides.
 - **Navigation**: use on-screen Previous/Next controls or keyboard arrows/Enter; Esc requests exit.
 - **Cook timer**: elapsed cook time is shown alongside the current clock; it runs during cooking, pulses while active, and freezes on completion.
 - **Stay awake**: optional Screen Wake Lock toggle (default on) helps keep your screen awake while cooking; falls back gracefully if unsupported.
-- **Theme toggle**: switch light/dark during Cook Mode without leaving the flow.
+- **Theme and font controls**: switch light/dark and adjust font size during Cook Mode without leaving the flow.
 - **Safe exit**: exiting asks for confirmation so you don’t accidentally leave mid-cook.
 - **Completion**: shows a finish screen with recipe name and total time taken, with options to go back to the recipe or cook again.
 
@@ -146,7 +149,7 @@ npm run tauri:build
 
 Rasoi uses:
 
-- **App version** (`version`): semantic app release version (e.g., `1.0.0`) in `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml`.
+- **App version** (`version`): semantic app release version (e.g., `2.0.0`) in `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml`.
 - **Build number** (`build`): internal build identifier in `package.json`, formatted as `<yymmdd>.<increment>`.
 
 Bump the build number:

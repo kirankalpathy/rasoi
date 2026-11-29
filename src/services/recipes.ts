@@ -1,6 +1,7 @@
 import { DEFAULT_CUISINES } from '../config/recipeConfig';
-import { Course, DietaryCategory, Measure, SkillLevel, type Ingredient, type Recipe, type RecipeInput, type RecipeStep } from '../types/recipe';
+import { Course, DietaryCategory, Measure, SkillLevel, type Ingredient, type Recipe, type RecipeInput, type RecipeStep, type ServedWithItem } from '../types/recipe';
 import { allRecords, deleteRecord, getRecord, putRecord } from './sqlite';
+import { removeRecipeFromAllCollections } from './collections';
 
 function uid(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -15,12 +16,12 @@ function normalizeIngredient(raw: unknown): Ingredient | null {
   const quantity = typeof r.quantity === 'number' && Number.isFinite(r.quantity) ? r.quantity : null;
   const measureValues = new Set<string>(Object.values(Measure).map((m) => m.value));
   const rawMeasure = typeof r.measure === 'string' ? r.measure : '';
-  const legacyMeasureMap: Record<string, Measure> = { piece: Measure.Piece.value, clove: Measure.Clove.value, pack: Measure.Packet.value, mg: Measure.Gram.value };
+  const legacyMeasureMap: Record<string, string> = { piece: Measure.Piece.value, clove: Measure.Clove.value, pack: Measure.Packet.value, mg: Measure.Gram.value, l: Measure.Liter.value };
   const mappedMeasure = measureValues.has(rawMeasure) ? (rawMeasure as Measure) : (legacyMeasureMap[rawMeasure] ?? '');
   const comments = typeof r.comments === 'string' ? r.comments : '';
   const isMainIngredient = r.isMainIngredient === true;
   if (!ingredient.trim() && quantity === null && !mappedMeasure && !comments.trim()) return null;
-  return { ingredient, quantity, measure: mappedMeasure, isMainIngredient, comments };
+  return { ingredient, quantity, measure: mappedMeasure as Measure, isMainIngredient, comments };
 }
 
 function normalizeIngredients(raw: unknown): Ingredient[] {
@@ -55,6 +56,24 @@ function normalizeSteps(raw: unknown): RecipeStep[] {
   });
 }
 
+function normalizeServedWith(raw: unknown): ServedWithItem[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ServedWithItem[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const r = item as Partial<ServedWithItem>;
+    const name = typeof r.name === 'string' ? r.name.trim() : '';
+    if (!name) continue;
+    const recipeId = typeof r.recipeId === 'string' && r.recipeId.trim() ? r.recipeId.trim() : undefined;
+    const key = `${recipeId ?? ''}::${name.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(recipeId ? { recipeId, name } : { name });
+  }
+  return out;
+}
+
 function normalizeRecipe(raw: Partial<Recipe> | null | undefined): Recipe | null {
   if (!raw || typeof raw !== 'object') return null;
   if (typeof raw.id !== 'string' || !raw.id) return null;
@@ -78,6 +97,7 @@ function normalizeRecipe(raw: Partial<Recipe> | null | undefined): Recipe | null
     cookTimeMinutes: typeof (raw as any).cookTimeMinutes === 'number' && Number.isFinite((raw as any).cookTimeMinutes) ? Math.min(360, Math.max(0, Math.floor((raw as any).cookTimeMinutes))) : 0,
     ingredients: normalizeIngredients((raw as any).ingredients),
     steps: normalizeSteps((raw as any).steps),
+    servedWith: normalizeServedWith((raw as any).servedWith),
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
   };
@@ -128,9 +148,24 @@ function sanitizeSteps(steps: RecipeStep[] | undefined): RecipeStep[] {
   });
 }
 
+function sanitizeServedWith(items: ServedWithItem[] | undefined): ServedWithItem[] {
+  const out: ServedWithItem[] = [];
+  const seen = new Set<string>();
+  for (const item of items ?? []) {
+    const name = typeof item?.name === 'string' ? item.name.trim() : '';
+    if (!name) continue;
+    const recipeId = typeof item?.recipeId === 'string' && item.recipeId.trim() ? item.recipeId.trim() : undefined;
+    const key = `${recipeId ?? ''}::${name.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(recipeId ? { recipeId, name } : { name });
+  }
+  return out;
+}
+
 export async function createRecipe(input: RecipeInput): Promise<Recipe> {
   const now = new Date().toISOString();
-  const recipe: Recipe = { ...input, ingredients: sanitizeIngredients(input.ingredients), steps: sanitizeSteps(input.steps), id: uid(), createdAt: now, updatedAt: now };
+  const recipe: Recipe = { ...input, ingredients: sanitizeIngredients(input.ingredients), steps: sanitizeSteps(input.steps), servedWith: sanitizeServedWith(input.servedWith), id: uid(), createdAt: now, updatedAt: now };
   await putRecord('recipes', recipe.id, recipe, recipeExtra(recipe));
   // ensure cuisine exists
   if (recipe.cuisine.trim()) await addCuisine(recipe.cuisine);
@@ -140,7 +175,7 @@ export async function createRecipe(input: RecipeInput): Promise<Recipe> {
 export async function updateRecipe(id: string, input: RecipeInput): Promise<Recipe | null> {
   const existing = await getRecipe(id);
   if (!existing) return null;
-  const updated: Recipe = { ...existing, ...input, ingredients: sanitizeIngredients(input.ingredients), steps: sanitizeSteps(input.steps), id: existing.id, createdAt: existing.createdAt, updatedAt: new Date().toISOString() };
+  const updated: Recipe = { ...existing, ...input, ingredients: sanitizeIngredients(input.ingredients), steps: sanitizeSteps(input.steps), servedWith: sanitizeServedWith(input.servedWith), id: existing.id, createdAt: existing.createdAt, updatedAt: new Date().toISOString() };
   await putRecord('recipes', updated.id, updated, recipeExtra(updated));
   if (updated.cuisine.trim()) await addCuisine(updated.cuisine);
   return updated;
@@ -148,6 +183,7 @@ export async function updateRecipe(id: string, input: RecipeInput): Promise<Reci
 
 export async function deleteRecipe(id: string): Promise<void> {
   await deleteRecord('recipes', id);
+  await removeRecipeFromAllCollections(id);
 }
 
 export async function restoreRecipe(recipe: Recipe): Promise<void> {
