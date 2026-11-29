@@ -42,7 +42,7 @@ export const Measure = {
   Tablespoon: { value: 'tbsp', label: 'tbsp', description: 'tablespoon' },
   Cup: { value: 'cup', label: 'cup', description: 'cup' },
   Milliliter: { value: 'ml', label: 'ml', description: 'millilitre' },
-  Liter: { value: 'l', label: 'l', description: 'litre' },
+  Liter: { value: 'L', label: 'L', description: 'litre' },
   Piece: { value: 'pc', label: 'pc', description: 'piece' },
   Clove: { value: 'cloves', label: 'cloves', description: 'cloves' },
   Slice: { value: 'slice', label: 'slice', description: 'slice' },
@@ -75,6 +75,11 @@ export interface RecipeStep {
   level: 0 | 1;
 }
 
+export interface ServedWithItem {
+  recipeId?: string;
+  name: string;
+}
+
 export interface Recipe {
   id: string;
   name: string;
@@ -90,6 +95,7 @@ export interface Recipe {
   cookTimeMinutes: number;
   ingredients: Ingredient[];
   steps: RecipeStep[];
+  servedWith: ServedWithItem[];
   createdAt: string;
   updatedAt: string;
 }

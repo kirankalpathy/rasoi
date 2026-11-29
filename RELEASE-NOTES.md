@@ -1,5 +1,47 @@
 # Release Notes
 
+## v2.0.0 (dev channel)
+
+> This is a development/channel release, not a stable release yet.
+
+### Highlights
+- Continued Rasoi polish with stronger recipe workflows, better Cook Mode UX, improved PDF export, and broader UI consistency.
+- Added Veg Only mode, Served With support, Star Ingredient improvements, route error handling, and unsaved-change protection.
+
+### Recipe & organization
+- **Served With**: recipes can include multiple “Served With” items (linked recipes or free text). Detail view links known recipes, shows unlinked items clearly, and suggests saved served-with names in the form.
+- **Star Ingredients**: “Main ingredient” renamed to **Star Ingredient** across the UI. Recipe form uses an inline star toggle next to the ingredient name (max 3), detail/Cook Mode/PDF show a star marker before the ingredient.
+- **Ingredient form UX**: tab order in the ingredients table skips checkboxes/star/measure-clear controls, moving between text inputs for faster entry.
+- **Grouping & browsing**: recipe grouping improvements with group chips/counts, per-group pagination, configured Skill/Course ordering, and disabled Custom Sort while grouping is active.
+- **Favourites**: added pagination and improved favourites view behavior.
+- **Collections/recipes**: unsaved-change confirmation when leaving dirty recipe/collection edits; recipe save opens the saved recipe detail page.
+
+### Veg Only mode
+- Added global, persisted **Veg Only / All** toggle in the app shell.
+- Veg Only hides non-veg recipes, shows a neutral notice strip, and uses semantic/neutral toast feedback.
+
+### Cook Mode
+- Added Rasoi wordmark above recipe name on Cook Mode slides (intro excluded as requested).
+- Added timer note below Get Started: “Once you start, a timer tracks your progress until you finish the recipe.”
+- Added tooltips for Cook Mode icon controls (Stay Awake, theme toggle, font size increase/decrease).
+- Active primary Cook Mode buttons use a timer-like pulsating border/ring.
+- Ingredient checklist improvements: star marker before ingredient, clearer “Check Ingredients (x of y)” / “All set, let’s cook!” states.
+
+### PDF export
+- Improved ingredient text wrapping in PDF (long names/comments no longer overflow on one line).
+- Updated PDF styling to match current Rasoi brand colors.
+- Added **Served With** section to exported PDFs.
+- Star ingredients render before the ingredient name in PDF.
+
+### UI polish & reliability
+- Added Rasoi-styled route error boundary for router/render errors (replaces default React Router developer error screen).
+- Added/cleaned tooltips for icon-only controls in key areas.
+- Updates card: up-to-date status strip styled like success toast; Force Update uses semantic warning styling.
+- General visual consistency fixes across recipe cards/lists, badges, overlays, and controls.
+
+### Platform / release
+- **Version**: 2.0.0 (dev channel, not stable).
+
 ## v1.0.0
 
 ### Highlights

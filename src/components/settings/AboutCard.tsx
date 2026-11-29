@@ -14,9 +14,9 @@ export default function AboutCard() {
   return (
     <div role="region" aria-labelledby="settings-about" className="space-y-4">
       <div id="settings-about" className="flex flex-col items-center justify-center pb-1 pt-1 text-center">
-        <img src="/rasoi-icon-color.svg" alt="" aria-hidden="true" className="h-16 w-16 sm:h-20 sm:w-20" />
-        <h2 className="mt-3 text-xl font-semibold tracking-[-0.02em] text-rasoi-role-text">{t('app.name')}</h2>
-        <h5 className="mt-1 text-sm font-medium text-rasoi-ink/55 dark:text-white/50">{t('app.tagline')}</h5>
+        <img src="/rasoi-wordmark-color.svg" alt={t('app.name')} className="h-20 w-auto dark:hidden sm:h-24" />
+        <img src="/rasoi-wordmark-inverse.svg" alt={t('app.name')} className="hidden h-20 w-auto dark:block sm:h-24" />
+        <h5 className="mt-2 text-sm font-medium text-rasoi-ink/55 dark:text-white/50">{t('app.tagline')}</h5>
       </div>
       <div className="divide-y divide-rasoi-ink/10 dark:divide-white/[0.07]">
         <div className="flex items-center justify-between gap-4 py-3 first:pt-0">
@@ -31,7 +31,7 @@ export default function AboutCard() {
           <span className="text-sm font-medium text-rasoi-ink/85 dark:text-white/85">{t('settings.about.channel')}</span>
           {channelLabel ? (
             <Tag
-              color="green"
+              color="orange"
               className="!m-0 !rounded-full !border-0 !px-2 !py-0.5 !font-mono !text-[0.5625rem] !font-medium uppercase tracking-[0.06em]"
             >
               {channelLabel}

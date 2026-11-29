@@ -51,9 +51,18 @@ async function initSchema(db: SqliteDb): Promise<void> {
     updatedAt TEXT,
     data TEXT NOT NULL
   )`);
+  await db.execute(`CREATE TABLE IF NOT EXISTS collections (
+    id TEXT PRIMARY KEY,
+    name TEXT,
+    description TEXT,
+    createdAt TEXT,
+    updatedAt TEXT,
+    data TEXT NOT NULL
+  )`);
   await db.execute(`CREATE INDEX IF NOT EXISTS idx_recipes_updatedAt ON recipes(updatedAt)`);
   await db.execute(`CREATE INDEX IF NOT EXISTS idx_recipes_favourite ON recipes(favourite)`);
   await db.execute(`CREATE UNIQUE INDEX IF NOT EXISTS idx_cuisines_name ON cuisines(name)`);
+  await db.execute(`CREATE INDEX IF NOT EXISTS idx_collections_updatedAt ON collections(updatedAt)`);
 }
 
 async function openDb(): Promise<SqliteDb> {

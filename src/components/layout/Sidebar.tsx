@@ -7,6 +7,7 @@ import { cn } from '../../utils/cn';
 import { useI18n } from '../../i18n';
 import { subscribeDb } from '../../services/dbEvents';
 import { loadRecipes } from '../../services/recipes';
+import { loadCollections } from '../../services/collections';
 
 interface SidebarProps {
   collapsed: boolean;
@@ -27,16 +28,19 @@ export default function Sidebar({
 }: SidebarProps) {
   const { t } = useI18n();
   const [recipeCount, setRecipeCount] = useState(0);
+  const [collectionCount, setCollectionCount] = useState(0);
   const [favouriteCount, setFavouriteCount] = useState(0);
 
   useEffect(() => {
     const refresh = async () => {
       try {
-        const recipes = await loadRecipes();
+        const [recipes, collections] = await Promise.all([loadRecipes(), loadCollections()]);
         setRecipeCount(recipes.length);
-        setFavouriteCount(recipes.filter((r) => r.favourite).length);
+        setCollectionCount(collections.length);
+        setFavouriteCount(recipes.filter((r) => r.favourite).length + collections.filter((c) => c.favourite).length);
       } catch {
         setRecipeCount(0);
+        setCollectionCount(0);
         setFavouriteCount(0);
       }
     };
@@ -113,12 +117,7 @@ export default function Sidebar({
                               <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-rasoi-primary dark:bg-rasoi-accent" />
                             )}
                             {item.path === '/favourites' && favouriteCount > 0 ? (
-                              <span className="relative inline-flex h-4 w-4 shrink-0 items-center justify-center">
-                                <Heart size={16} className="shrink-0 fill-red-500 text-red-500" />
-                                <span className="absolute inset-0 flex items-center justify-center text-[0.45rem] font-bold leading-none text-white">
-                                  {favouriteCount > 99 ? '99+' : favouriteCount}
-                                </span>
-                              </span>
+                              <Heart size={16} className="shrink-0 fill-red-500 text-red-500" />
                             ) : (
                               <Icon size={16} className="shrink-0" />
                             )}
@@ -133,6 +132,26 @@ export default function Sidebar({
                                 )}
                               >
                                 {recipeCount}
+                              </span>
+                            )}
+                            {item.path === '/collections' && collectionCount > 0 && (
+                              <span
+                                className={cn(
+                                  'rounded-full bg-rasoi-ink/[0.06] px-1.5 py-0.5 font-mono text-[0.5625rem] tabular-nums text-rasoi-ink/45 dark:bg-white/[0.07] dark:text-white/40',
+                                  collapsed && 'lg:hidden',
+                                )}
+                              >
+                                {collectionCount}
+                              </span>
+                            )}
+                            {item.path === '/favourites' && favouriteCount > 0 && (
+                              <span
+                                className={cn(
+                                  'rounded-full bg-rasoi-ink/[0.06] px-1.5 py-0.5 font-mono text-[0.5625rem] tabular-nums text-rasoi-ink/45 dark:bg-white/[0.07] dark:text-white/40',
+                                  collapsed && 'lg:hidden',
+                                )}
+                              >
+                                {favouriteCount}
                               </span>
                             )}
                           </>

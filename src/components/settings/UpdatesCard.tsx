@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { Alert, Button, Collapse, Progress } from 'antd';
-import { CloudDownload, Download, RefreshCcw, RotateCw } from 'lucide-react';
+import { CheckCircle2, CloudDownload, Download, RefreshCcw, RotateCw } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { formatDateTime } from '../../utils/date';
 import { useUpdates } from '../../context/UpdateContext';
+import { palette } from '../../theme/palette';
 
 function renderInline(text: string): ReactNode[] {
   const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean);
@@ -88,7 +89,12 @@ export default function UpdatesCard() {
           <Button icon={<RefreshCcw size={14} />} onClick={() => void syncUpdates()}>
             {t('settings.about.updates.sync')}
           </Button>
-          <Button type="default" icon={<CloudDownload size={14} />} onClick={() => void forceUpdateSameVersion()}>
+          <Button
+            icon={<CloudDownload size={14} />}
+            onClick={() => void forceUpdateSameVersion()}
+            style={{ color: palette.semanticLight.warning, borderColor: palette.semanticLight.warning }}
+            className="hover:!bg-[rgba(217,130,11,0.08)]"
+          >
             {t('settings.about.updates.updateSameVersion')}
           </Button>
         </div>
@@ -175,7 +181,14 @@ export default function UpdatesCard() {
         <Alert type="success" showIcon title={t('settings.about.updates.downloadedReady', { version: updateState.version })} />
       )}
       {updateState.status === 'upToDate' && (
-        <Alert type="success" showIcon title={t('settings.about.updates.upToDate')} />
+        <div
+          className="flex items-center gap-2 rounded-[14px] px-3 py-2.5 text-white shadow-rasoi-toast"
+          style={{ backgroundColor: palette.semanticLight.success, fontFamily: '"Inter Variable", Inter, system-ui, sans-serif' }}
+          role="status"
+        >
+          <CheckCircle2 size={18} className="shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1 text-[0.8125rem] font-semibold leading-[1.35]">{t('settings.about.updates.upToDate')}</span>
+        </div>
       )}
       {((updateState.status === 'available' || updateState.status === 'ready') && updateState.body) && (
         <Collapse

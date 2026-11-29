@@ -15,29 +15,36 @@ const FONT_SIZE_VALUES: Record<FontSize, number> = {
 export function createRasoiTheme(mode: Theme, fontSize: FontSize = 'medium', boldText = true): ThemeConfig {
   const isDark = mode === 'dark';
   const semantic = isDark ? palette.semanticDark : palette.semanticLight;
+  const primary = isDark ? palette.primaryDark : palette.primary;
+  const primaryHover = isDark ? palette.primaryDarkHover : palette.primaryHover;
+  const primaryActive = isDark ? palette.primaryDarkActive : palette.primaryActive;
+  const onPrimary = isDark ? palette.onPrimaryDark : palette.onPrimary;
   const baseFontSize = FONT_SIZE_VALUES[fontSize] ?? 15;
   const strongWeight = boldText ? 700 : 600;
   const buttonWeight = boldText ? 600 : 500;
+  const linkColor = isDark ? '#F49A30' : '#54290C';
+  const linkHover = isDark ? '#F9BC47' : '#8A4415';
 
   return {
     algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
     token: {
-      colorPrimary: palette.primary,
+      colorPrimary: primary,
+      colorTextLightSolid: onPrimary,
       colorInfo: semantic.info,
       colorSuccess: semantic.success,
       colorWarning: semantic.warning,
       colorError: semantic.error,
-      colorLink: palette.primary,
-      colorLinkHover: palette.primaryHover,
-      colorLinkActive: palette.primaryActive,
+      colorLink: linkColor,
+      colorLinkHover: linkHover,
+      colorLinkActive: primaryActive,
       colorBgBase: isDark ? palette.night : palette.paper,
       colorBgContainer: isDark ? palette.darkSurface : palette.paper,
       colorBgElevated: isDark ? palette.darkElevated : palette.paper,
       colorBgLayout: isDark ? palette.night : palette.shell,
-      colorBorder: isDark ? alpha(palette.paper, 0.14) : alpha(palette.ink, 0.14),
-      colorBorderSecondary: isDark ? alpha(palette.paper, 0.09) : alpha(palette.ink, 0.08),
+      colorBorder: isDark ? '#352A24' : '#E5D8C8',
+      colorBorderSecondary: isDark ? '#29201B' : '#F1E8DC',
       colorText: isDark ? palette.darkText : palette.ink,
-      colorTextSecondary: isDark ? alpha(palette.darkText, 0.65) : alpha(palette.ink, 0.70),
+      colorTextSecondary: isDark ? '#C7B4A3' : '#6B4834',
       colorTextTertiary: isDark ? alpha(palette.darkText, 0.45) : alpha(palette.ink, 0.62),
       colorTextQuaternary: isDark ? alpha(palette.darkText, 0.25) : alpha(palette.ink, 0.50),
       colorTextPlaceholder: isDark ? alpha(palette.darkText, 0.45) : alpha(palette.ink, 0.62),
@@ -65,29 +72,45 @@ export function createRasoiTheme(mode: Theme, fontSize: FontSize = 'medium', bol
         primaryShadow: 'none',
         dangerShadow: 'none',
         paddingInline: 14,
+        colorPrimary: primary,
+        colorPrimaryHover: primaryHover,
+        colorPrimaryActive: primaryActive,
+        primaryColor: onPrimary,
       },
       Input: {
-        activeShadow: `0 0 0 3px ${alpha(palette.primary, 0.12)}`,
+        activeShadow: `0 0 0 3px ${alpha(primary, 0.18)}`,
         paddingBlock: 6,
       },
       InputNumber: {
-        activeShadow: `0 0 0 3px ${alpha(palette.primary, 0.12)}`,
+        activeShadow: `0 0 0 3px ${alpha(primary, 0.18)}`,
       },
       Select: {
-        optionSelectedBg: isDark ? alpha(palette.primary, 0.2) : palette.lightTableHover,
+        optionSelectedBg: isDark ? palette.darkTableHover : palette.lightTableHover,
       },
       DatePicker: {
-        activeShadow: `0 0 0 3px ${alpha(palette.primary, 0.12)}`,
+        activeShadow: `0 0 0 3px ${alpha(primary, 0.18)}`,
       },
       Table: {
         headerBg: isDark ? palette.darkTableHeader : palette.lightTableHeader,
         headerColor: isDark ? alpha(palette.darkText, 0.58) : alpha(palette.ink, 0.68),
         headerSplitColor: 'transparent',
-        rowHoverBg: isDark ? alpha(palette.primary, 0.08) : alpha(palette.primary, 0.04),
+        rowHoverBg: isDark ? alpha(primary, 0.10) : alpha(primary, 0.05),
         borderColor: isDark ? alpha(palette.paper, 0.08) : alpha(palette.ink, 0.07),
         cellPaddingBlock: 12,
         cellPaddingInline: 14,
         footerBg: isDark ? palette.darkTableHeader : palette.lightTableHeader,
+      },
+      Menu: {
+        itemSelectedBg: isDark ? '#2B2019' : '#F4EAE0',
+        itemSelectedColor: isDark ? '#F49A30' : '#54290C',
+      },
+      Tabs: {
+        itemSelectedColor: isDark ? '#F49A30' : '#54290C',
+        inkBarColor: isDark ? '#D9823B' : '#54290C',
+      },
+      Tag: {
+        defaultBg: isDark ? '#2B2019' : '#F4EAE0',
+        defaultColor: isDark ? '#F49A30' : '#54290C',
       },
       Message: {
         contentBg: isDark ? palette.darkElevated : palette.paper,
@@ -104,6 +127,7 @@ export function createRasoiTheme(mode: Theme, fontSize: FontSize = 'medium', bol
       Tooltip: {
         colorBgSpotlight: isDark ? palette.darkElevated : palette.ink,
         colorTextLightSolid: isDark ? palette.darkText : palette.paper,
+        fontSize: Math.max(12, baseFontSize - 2),
       },
       Form: {
         itemMarginBottom: 16,
@@ -113,7 +137,7 @@ export function createRasoiTheme(mode: Theme, fontSize: FontSize = 'medium', bol
         withDescriptionPadding: '12px 14px',
       },
       Progress: {
-        defaultColor: palette.primary,
+        defaultColor: primary,
       },
       Segmented: {
         trackBg: isDark ? alpha(palette.paper, 0.06) : alpha(palette.ink, 0.05),

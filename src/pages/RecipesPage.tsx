@@ -7,6 +7,7 @@ import RecipeCollection from '../components/recipes/RecipeCollection';
 import { useI18n } from '../i18n';
 import { subscribeDb } from '../services/dbEvents';
 import { deleteRecipe, loadRecipes, restoreRecipe, toggleFavourite } from '../services/recipes';
+import { applyRecipeOrder, getRecipeOrder, moveInOrder, setRecipeOrder } from '../utils/recipeOrder';
 import type { Recipe } from '../types/recipe';
 import { useToast } from '../components/common/toast/ToastProvider';
 
@@ -22,7 +23,8 @@ export default function RecipesPage() {
     try {
       setError(null);
       const data = await loadRecipes();
-      setRecipes(data);
+      const order = getRecipeOrder();
+      setRecipes(applyRecipeOrder(data, order));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load recipes.');
     } finally {
@@ -54,15 +56,15 @@ export default function RecipesPage() {
   const handleDelete = async (recipe: Recipe) => {
     try {
       await deleteRecipe(recipe.id);
-      toast.success(<>{recipe.name} is deleted</>, {
+      toast.success(t('recipes.deleted', { recipe: recipe.name }), {
         action: {
-          label: 'Undo',
+          label: t('common.undo'),
           icon: <Undo2 size={14} />,
           onClick: () => {
             void (async () => {
               try {
                 await restoreRecipe(recipe);
-                toast.success(<>{recipe.name} is now restored</>);
+                toast.success(t('recipes.restored', { recipe: recipe.name }));
                 void refresh();
               } catch (e) {
                 toast.error(e instanceof Error ? e.message : 'Could not restore recipe.');
@@ -106,6 +108,13 @@ export default function RecipesPage() {
         onEdit={(r) => navigate(`/recipes/${r.id}/edit`)}
         onDelete={(r) => void handleDelete(r)}
         onToggleFavourite={(r) => void handleToggleFavourite(r)}
+        defaultSortBy="manual"
+        onReorder={(sourceId, targetId) => {
+          const ids = recipes.map((r) => r.id);
+          const nextOrder = moveInOrder(getRecipeOrder(), ids, sourceId, targetId);
+          setRecipeOrder(nextOrder);
+          setRecipes((prev) => applyRecipeOrder(prev, nextOrder));
+        }}
       />
     </div>
   );

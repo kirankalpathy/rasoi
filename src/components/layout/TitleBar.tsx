@@ -159,6 +159,7 @@ export default function TitleBar() {
       <button
         type="button"
         aria-label="Minimize"
+        title="Minimize"
         className="inline-flex h-full w-[46px] items-center justify-center text-rasoi-ink/70 transition-colors hover:bg-rasoi-ink/[0.06] hover:text-rasoi-ink dark:text-white/70 dark:hover:bg-white/[0.08] dark:hover:text-white"
         onClick={() => runWindowAction(() => appWindow.minimize())}
       >
@@ -167,6 +168,7 @@ export default function TitleBar() {
       <button
         type="button"
         aria-label={isMaximized ? 'Restore' : 'Maximize'}
+        title={isMaximized ? 'Restore' : 'Maximize'}
         className="inline-flex h-full w-[46px] items-center justify-center text-rasoi-ink/70 transition-colors hover:bg-rasoi-ink/[0.06] hover:text-rasoi-ink dark:text-white/70 dark:hover:bg-white/[0.08] dark:hover:text-white"
         onClick={() => runWindowAction(() => appWindow.toggleMaximize())}
       >
@@ -200,7 +202,7 @@ export default function TitleBar() {
           className="flex h-full min-w-0 flex-1 items-center justify-center gap-2"
           style={{ paddingLeft: insets.left, paddingRight: insets.right }}
         >
-          <img src="/rasoi-icon.png" alt="" aria-hidden="true" className="h-4 w-4 shrink-0 rounded-[3px]" draggable={false} />
+          <img src="/rasoi-icon-color.svg" alt="" aria-hidden="true" className="h-4 w-4 shrink-0 rounded-[3px]" draggable={false} />
           <span className="truncate font-mono text-[0.6875rem] font-medium tracking-wide text-rasoi-ink/70 dark:text-white/70">
             Rasoi
           </span>

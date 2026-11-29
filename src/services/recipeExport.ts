@@ -43,7 +43,7 @@ function presetToRgb(color: string): Rgb {
 
 function hexToRgb(hex: string): Rgb {
   const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex.trim());
-  if (!m) return [58, 125, 82];
+  if (!m) return [84, 41, 12];
   return [parseInt(m[1]!, 16), parseInt(m[2]!, 16), parseInt(m[3]!, 16)];
 }
 
@@ -444,51 +444,66 @@ export async function exportRecipePdf(recipe: Recipe): Promise<boolean> {
       const qtyText = [qty, measureLabel].filter(Boolean).join(' ');
       const name = row.ingredient || '—';
       const comment = row.comments ? `\n${row.comments}` : '';
-      return [String(idx + 1), `${name}${comment}`, qtyText || '—', row.isMainIngredient ? '●' : '—'];
+      return [String(idx + 1), `${name}${comment}`, qtyText || '—'];
     });
     autoTable(doc, {
       startY: ingY,
       margin: { left: ingX + cardPadX, right: pageWidth - (ingX + ingColW - cardPadX), top: marginTop, bottom: marginBottom + 12 },
       tableWidth: ingInnerW,
-      head: [['#', 'INGREDIENT', 'QTY', 'MAIN?']],
+      head: [['#', 'INGREDIENT', 'QTY']],
       body,
       theme: 'plain',
       styles: {
         font,
         fontSize: 8,
         cellPadding: { top: 5, right: 3, bottom: 5, left: 0 },
-        textColor: [28, 42, 33],
-        lineColor: [232, 236, 232],
+        textColor: [42, 20, 6],
+        lineColor: [232, 224, 214],
         lineWidth: 0,
         valign: 'top',
       },
       headStyles: {
         fillColor: [255, 255, 255],
-        textColor: [120, 130, 120],
+        textColor: [120, 100, 85],
         fontStyle: 'bold',
         fontSize: 6.5,
         cellPadding: { top: 4, right: 3, bottom: 6, left: 0 },
       },
       bodyStyles: { fillColor: [255, 255, 255] },
-      alternateRowStyles: { fillColor: [247, 248, 250] },
+      alternateRowStyles: { fillColor: [250, 246, 240] },
       columnStyles: {
-        0: { cellWidth: 22, textColor: [120, 130, 120] },
+        0: { cellWidth: 22, textColor: [120, 100, 85] },
         1: { cellWidth: 'auto' },
-        2: { cellWidth: 70, textColor: [80, 90, 80] },
-        3: { cellWidth: 34, halign: 'center' },
+        2: { cellWidth: 80, textColor: [120, 100, 85] },
       },
       didParseCell: (data) => {
         if (data.section === 'body' && data.column.index === 1) {
           const raw = String(data.cell.raw ?? '');
-          if (raw.includes('\n')) {
-            const bg = data.row.index % 2 === 1 ? [247, 248, 250] : [255, 255, 255];
+          const parts = raw.split('\n');
+          const name = parts[0] ?? '';
+          const comment = parts.slice(1).join(' ').trim();
+          const isStar = !!recipe.ingredients[data.row.index]?.isMainIngredient;
+          if (comment || isStar) {
+            const bg = data.row.index % 2 === 1 ? [250, 246, 240] : [255, 255, 255];
             data.cell.styles.textColor = bg as [number, number, number];
-            data.cell.styles.minCellHeight = 30;
+            const padL = Number(data.cell.padding('left') ?? 0);
+            const padR = Number(data.cell.padding('right') ?? 0);
+            const padT = Number(data.cell.padding('top') ?? 0);
+            const padB = Number(data.cell.padding('bottom') ?? 0);
+            const maxW = data.cell.width - padL - padR - (isStar ? 10 : 0);
+            doc.setFont(font, 'normal');
+            doc.setFontSize(8);
+            const nameLines = doc.splitTextToSize(name || '—', Math.max(20, maxW)) as string[];
+            const nameH = nameLines.length * 9.5;
+            if (comment) {
+              doc.setFontSize(6.8);
+              const commentLines = doc.splitTextToSize(comment, Math.max(20, data.cell.width - padL - padR)) as string[];
+              const commentH = commentLines.length * 8;
+              data.cell.styles.minCellHeight = Math.max(30, padT + nameH + 2 + commentH + padB);
+            } else {
+              data.cell.styles.minCellHeight = Math.max(0, padT + nameH + padB);
+            }
           }
-        }
-        if (data.section === 'body' && data.column.index === 3) {
-          const bg = data.row.index % 2 === 1 ? [247, 248, 250] : [255, 255, 255];
-          data.cell.styles.textColor = bg as [number, number, number];
         }
       },
       didDrawPage: (data) => { if (data.pageNumber > 1) drawPageBackground(); },
@@ -502,46 +517,67 @@ export async function exportRecipePdf(recipe: Recipe): Promise<boolean> {
         if (section === 'body' && data.column.index === 1) {
           const raw = String(cell.raw ?? '');
           const parts = raw.split('\n');
-          if (parts.length > 1) {
-            const name = parts[0] ?? '';
-            const comment = parts.slice(1).join(' ');
+          const name = parts[0] ?? '';
+          const comment = parts.slice(1).join(' ').trim();
+          const isStar = !!recipe.ingredients[data.row.index]?.isMainIngredient;
+          const drawStar = (cx: number, cy: number) => {
+            d.setFillColor(245, 158, 11);
+            d.setDrawColor(245, 158, 11);
+            const r1 = 3.2, r2 = 1.3;
+            const pts: [number, number][] = [];
+            for (let i = 0; i < 10; i++) {
+              const a = -Math.PI / 2 + (i * Math.PI) / 5;
+              const r = i % 2 === 0 ? r1 : r2;
+              pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+            }
+            for (let i = 1; i < pts.length - 1; i++) {
+              d.triangle(pts[0]![0], pts[0]![1], pts[i]![0], pts[i]![1], pts[i + 1]![0], pts[i + 1]![1], 'F');
+            }
+          };
+          if (comment) {
             d.setFillColor(...bg);
             d.rect(cell.x, cell.y, cell.width, cell.height, 'F');
             d.setDrawColor(232, 236, 232);
             d.setLineWidth(0.5);
             d.line(cell.x, cell.y + cell.height, cell.x + cell.width, cell.y + cell.height);
+            const baseX = cell.x + cell.padding('left');
+            const nameY = cell.y + cell.padding('top') + 8;
+            const starGap = isStar ? 10 : 0;
+            const maxNameW = cell.width - cell.padding('left') - cell.padding('right') - starGap;
+            const textX = baseX + starGap;
             d.setFont(font, 'normal');
             d.setFontSize(8);
-            d.setTextColor(28, 42, 33);
-            d.text(name, cell.x + cell.padding('left'), cell.y + cell.padding('top') + 8);
+            d.setTextColor(42, 20, 6);
+            const nameLines = d.splitTextToSize(name || '—', Math.max(20, maxNameW)) as string[];
+            d.text(nameLines, textX, nameY);
+            if (isStar) {
+              drawStar(baseX + 3, nameY - 1.8);
+            }
+            const commentY = nameY + nameLines.length * 9.5 + 2;
             d.setFontSize(6.8);
-            d.setTextColor(120, 130, 120);
-            d.text(comment, cell.x + cell.padding('left'), cell.y + cell.padding('top') + 17);
-          }
-        }
-        if (section === 'body' && data.column.index === 3) {
-          const raw = String(cell.raw ?? '');
-          d.setFillColor(...bg);
-          d.rect(cell.x, cell.y, cell.width, cell.height, 'F');
-          d.setDrawColor(232, 236, 232);
-          d.setLineWidth(0.5);
-          d.line(cell.x, cell.y + cell.height, cell.x + cell.width, cell.y + cell.height);
-          const cx = cell.x + cell.width / 2;
-          const cy = cell.y + cell.height / 2 - 1;
-          if (raw === '●') {
-            d.setFillColor(16, 185, 129);
-            d.circle(cx, cy, 3.2, 'F');
-            d.setDrawColor(255, 255, 255);
-            d.setLineWidth(0.9);
-            d.line(cx - 1.6, cy, cx - 0.4, cy + 1.2);
-            d.line(cx - 0.4, cy + 1.2, cx + 1.8, cy - 1.2);
-          } else {
+            d.setTextColor(120, 100, 85);
+            const commentLines = d.splitTextToSize(comment, Math.max(20, cell.width - cell.padding('left') - cell.padding('right'))) as string[];
+            d.text(commentLines, cell.x + cell.padding('left'), commentY);
+          } else if (isStar) {
+            // Redraw name with star before it
+            d.setFillColor(...bg);
+            d.rect(cell.x, cell.y, cell.width, cell.height, 'F');
+            d.setDrawColor(232, 236, 232);
+            d.setLineWidth(0.5);
+            d.line(cell.x, cell.y + cell.height, cell.x + cell.width, cell.y + cell.height);
+            const baseX = cell.x + cell.padding('left');
+            const nameY = cell.y + cell.padding('top') + 8;
+            const textX = baseX + 10;
+            const maxNameW = cell.width - cell.padding('left') - cell.padding('right') - 10;
             d.setFont(font, 'normal');
             d.setFontSize(8);
-            d.setTextColor(120, 130, 120);
-            d.text('-', cx, cell.y + cell.padding('top') + 8, { align: 'center' });
+            d.setTextColor(42, 20, 6);
+            const nameLines = d.splitTextToSize(name || '—', Math.max(20, maxNameW)) as string[];
+            d.text(nameLines, textX, nameY);
+            drawStar(baseX + 3, nameY - 1.8);
           }
         }
+
       },
     });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -631,7 +667,7 @@ export async function exportRecipePdf(recipe: Recipe): Promise<boolean> {
       doc.setTextColor(58, 125, 82);
       doc.text(prefix, textX, y + 11);
 
-      drawMarkdownText(doc, font, text, textX + prefixW, y + 11, bodyW, 9.5, [28, 42, 33], lineH);
+      drawMarkdownText(doc, font, text, textX + prefixW, y + 11, bodyW, 9.5, [42, 20, 6], lineH);
       y += blockH + 4;
     }
   }
@@ -651,13 +687,82 @@ export async function exportRecipePdf(recipe: Recipe): Promise<boolean> {
   doc.setPage(methodEndPage);
   y += 22;
 
+  // Served With card
+  if (recipe.servedWith && recipe.servedWith.length > 0) {
+    ensureSpace(50);
+    const swCardTop = y;
+    const swStartPage = doc.getNumberOfPages();
+    const swPadX = 14;
+    doc.setFont(font, 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(42, 20, 6);
+    doc.text('Served With', marginX + swPadX, y + 18);
+    y += 30;
+    const chipH = 20;
+    const chipGapX = 8;
+    const chipGapY = 8;
+    const chipPadX = 10;
+    let cx = marginX + swPadX;
+    const maxX = marginX + contentW - swPadX;
+    doc.setFont(font, 'normal');
+    doc.setFontSize(8.5);
+    for (const item of recipe.servedWith) {
+      const label = item.name || '—';
+      const textW = doc.getTextWidth(label);
+      const chipW = chipPadX * 2 + textW;
+      if (cx + chipW > maxX && cx > marginX + swPadX) {
+        cx = marginX + swPadX;
+        y += chipH + chipGapY;
+      }
+      if (y + chipH > pageHeight - marginBottom - 16) {
+        // close current card page and continue on new page
+        const curPage = doc.getNumberOfPages();
+        doc.setPage(curPage);
+        doc.setDrawColor(226, 216, 204);
+        doc.setLineWidth(0.8);
+        doc.roundedRect(marginX, swCardTop, contentW, (pageHeight - marginBottom - 8) - swCardTop, 10, 10, 'S');
+        drawPageBackground();
+        doc.addPage();
+        y = marginTop;
+        doc.setFont(font, 'bold'); doc.setFontSize(10.5); doc.setTextColor(42, 20, 6);
+        doc.text('Served With', marginX + swPadX, y + 18);
+        y += 30;
+        cx = marginX + swPadX;
+        doc.setFont(font, 'normal'); doc.setFontSize(8.5);
+      }
+      doc.setFillColor(250, 246, 240);
+      doc.setDrawColor(226, 216, 204);
+      doc.setLineWidth(0.6);
+      doc.roundedRect(cx, y, chipW, chipH, 6, 6, 'FD');
+      doc.setTextColor(84, 41, 12);
+      doc.text(label, cx + chipPadX, y + 13);
+      cx += chipW + chipGapX;
+    }
+    y += chipH + 12;
+    const swEndPage = doc.getNumberOfPages();
+    for (let p = swStartPage; p <= swEndPage; p++) {
+      doc.setPage(p);
+      const topY = p === swStartPage ? swCardTop : marginTop - 2;
+      const bottomY = p === swEndPage ? y : (pageHeight - marginBottom - 8);
+      doc.setDrawColor(226, 216, 204);
+      doc.setLineWidth(0.8);
+      doc.roundedRect(marginX, topY, contentW, bottomY - topY, 10, 10, 'S');
+      if (p === swStartPage) {
+        doc.setFont(font, 'bold'); doc.setFontSize(10.5); doc.setTextColor(42, 20, 6);
+        doc.text('Served With', marginX + swPadX, swCardTop + 18);
+      }
+    }
+    doc.setPage(swEndPage);
+    y += 10;
+  }
+
   // Footer: center "Page x of y" only
   const totalPages = doc.getNumberOfPages();
   for (let i = 1; i <= totalPages; i++) {
     doc.setPage(i);
     doc.setFont(font, 'normal');
     doc.setFontSize(8);
-    doc.setTextColor(130, 140, 130);
+    doc.setTextColor(140, 120, 105);
     doc.text(`Page ${i} of ${totalPages}`, pageWidth / 2, pageHeight - 18, { align: 'center' });
   }
 

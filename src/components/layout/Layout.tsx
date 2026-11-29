@@ -3,12 +3,15 @@ import { createPortal } from 'react-dom';
 import { Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import UniversalSearch from '../common/UniversalSearch';
 import { Button, Tooltip } from 'antd';
-import { AArrowDown, AArrowUp, ArrowLeft, Menu, Moon, PanelLeft, PanelLeftClose, Sun, X } from 'lucide-react';
+import { AArrowDown, AArrowUp, ArrowLeft, Check, Menu, Moon, PanelLeft, PanelLeftClose, Sun, X } from 'lucide-react';
 import { isTauri } from '@tauri-apps/api/core';
 import { useI18n } from '../../i18n';
+import { useToast } from '../common/toast/ToastProvider';
+import FoodLabelIndicator from '../common/FoodLabelIndicator';
 import { cn } from '../../utils/cn';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useSettings } from '../../context/SettingsContext';
+import { useCookModeSettings } from '../../context/CookModeSettingsContext';
 import { HeaderBarPosition } from '../../types';
 import Sidebar from './Sidebar';
 import Header from './Header';
@@ -31,8 +34,10 @@ export default function Layout() {
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const { t } = useI18n();
+  const { toast } = useToast();
   const { theme } = useTheme();
   const { settings, updateSettings } = useSettings();
+  const { settings: cookSettings, update: updateCookSettings } = useCookModeSettings();
   const historyRef = useRef<string[]>([]);
   const skipPushRef = useRef(false);
   const [canGoBack, setCanGoBack] = useState(false);
@@ -63,6 +68,7 @@ export default function Layout() {
 
   useEffect(() => {
     try { localStorage.setItem(SIDEBAR_KEY, collapsed ? 'collapsed' : 'expanded'); } catch { /* optional */ }
+    document.documentElement.classList.toggle('rasoi-sidebar-collapsed', collapsed);
   }, [collapsed]);
 
   useEffect(() => {
@@ -111,14 +117,16 @@ export default function Layout() {
   const titleBarControls = isIntegratedHeader && titleBarSlot ? createPortal(
     <div data-tauri-drag-region="deep" className="grid h-full w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1">
       <div className="flex min-w-0 items-center justify-start gap-1 overflow-hidden">
-        <Button
-          type="text"
-          size="small"
-          className="lg:hidden !h-7 !w-7 !min-w-0"
-          aria-label={t(mobileOpen ? 'nav.close' : 'nav.open')}
-          icon={mobileOpen ? <X size={16} /> : <Menu size={16} />}
-          onClick={() => setMobileOpen((open) => !open)}
-        />
+        <Tooltip title={t(mobileOpen ? 'nav.close' : 'nav.open')}>
+          <Button
+            type="text"
+            size="small"
+            className="lg:hidden !h-7 !w-7 !min-w-0"
+            aria-label={t(mobileOpen ? 'nav.close' : 'nav.open')}
+            icon={mobileOpen ? <X size={16} /> : <Menu size={16} />}
+            onClick={() => setMobileOpen((open) => !open)}
+          />
+        </Tooltip>
         <Tooltip title={t(collapsed ? 'nav.expand' : 'nav.collapse')}>
           <Button
             type="text"
@@ -143,10 +151,26 @@ export default function Layout() {
       </div>
 
       <div className="flex min-w-0 items-center justify-center gap-2 px-2">
-        <UniversalSearch className="max-w-[20rem]" />
+        <UniversalSearch className="max-w-[44rem]" />
       </div>
 
       <div className="flex min-w-0 items-center justify-end gap-1">
+        <div className="inline-flex shrink-0 items-center rounded-full border border-rasoi-ink/10 bg-white/70 p-0.5 dark:border-white/15 dark:bg-white/10" role="group" aria-label={t('cookMode.vegOnly')}>
+          <button
+            type="button"
+            onClick={() => { if (!cookSettings.vegOnly) { updateCookSettings({ vegOnly: true }); toast.neutral(t('vegOnly.toast.enabled'), { icon: <FoodLabelIndicator state="veg" size={18} /> }); } }}
+            className={cn('inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium transition-all duration-200 ease-out active:scale-[0.97]', cookSettings.vegOnly ? 'bg-rasoi-success-accent text-white shadow-sm' : 'text-rasoi-ink/60 hover:text-rasoi-ink dark:text-white/60 dark:hover:text-white')}
+          >
+            <span className="inline-flex items-center gap-1"><FoodLabelIndicator state="veg" size={12} />{t('cookMode.vegOnly')}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => { if (cookSettings.vegOnly) { updateCookSettings({ vegOnly: false }); toast.neutral(t('vegOnly.toast.disabled'), { icon: <Check size={18} className="text-emerald-500" /> }); } }}
+            className={cn('rounded-full px-2 py-0.5 text-[11px] font-medium transition-all duration-200 ease-out active:scale-[0.97]', !cookSettings.vegOnly ? 'bg-rasoi-primary text-rasoi-on-primary shadow-sm' : 'text-rasoi-ink/60 hover:text-rasoi-ink dark:text-white/60 dark:hover:text-white')}
+          >
+            {t('cookMode.allIngredients')}
+          </button>
+        </div>
         <Tooltip title="Decrease font size">
           <Button
             type="text"
@@ -179,14 +203,16 @@ export default function Layout() {
             className="!h-7 !w-7 !min-w-0 shrink-0"
           />
         </Tooltip>
-        <Button
-          type="text"
-          size="small"
-          aria-label={t(theme === 'dark' ? 'theme.toLight' : 'theme.toDark')}
-          icon={theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-          onClick={handleToggleTheme}
-          className="!h-7 !w-7 !min-w-0 shrink-0"
-        />
+        <Tooltip title={t(theme === 'dark' ? 'theme.toLight' : 'theme.toDark')}>
+          <Button
+            type="text"
+            size="small"
+            aria-label={t(theme === 'dark' ? 'theme.toLight' : 'theme.toDark')}
+            icon={theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+            onClick={handleToggleTheme}
+            className="!h-7 !w-7 !min-w-0 shrink-0"
+          />
+        </Tooltip>
       </div>
     </div>,
     titleBarSlot,
@@ -214,7 +240,7 @@ export default function Layout() {
         <button
           type="button"
           aria-label={t('nav.close')}
-          className="fixed inset-x-0 bottom-0 z-40 bg-rasoi-ink/45 backdrop-blur-[2px] lg:hidden print:hidden"
+          className="rasoi-fade-in fixed inset-x-0 bottom-0 z-40 bg-rasoi-ink/45 backdrop-blur-[2px] lg:hidden print:hidden"
           style={{ top: titleBarOffset }}
           onClick={() => setMobileOpen(false)}
         />
@@ -249,7 +275,9 @@ export default function Layout() {
                     : 'pt-[5.5rem] lg:pt-[6rem]',
               )}
             >
-              <Outlet />
+              <div key={location.pathname} className="rasoi-fade-in">
+                <Outlet />
+              </div>
             </main>
           </div>
         </div>
