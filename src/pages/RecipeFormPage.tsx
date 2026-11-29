@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Alert, Button, Checkbox, Form, Input, InputNumber, Select, Tag, Tooltip, Upload } from 'antd';
-import { ArrowDown, ArrowUp, Clock, IndentDecrease, IndentIncrease, Plus, Trash2, Undo2, Upload as UploadIcon, UtensilsCrossed, X } from 'lucide-react';
+import { Alert, Button, Checkbox, Form, Input, InputNumber, Modal, Select, Tag, Tooltip, Upload } from 'antd';
+import { AlertTriangle, ArrowDown, ArrowUp, ChefHat, ChevronsRight, ClipboardList, Clock, IndentDecrease, IndentIncrease, Plus, ShoppingBasket, Trash2, Undo2, Upload as UploadIcon, UtensilsCrossed, X } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader';
 import { COURSE_OPTIONS, CUSTOM_CUISINE_COLOR, CUSTOM_CUISINE_ICON, DEFAULT_CUISINE_OPTIONS, DEFAULT_CUISINES, DIETARY_CATEGORY_OPTIONS, MEASURE_OPTIONS, SKILL_LEVEL_OPTIONS } from '../config/recipeConfig';
@@ -100,6 +100,7 @@ export default function RecipeFormPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [form] = Form.useForm<FormValues>();
+  const watchedName = Form.useWatch('name', form) ?? '';
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
   const [recipe, setRecipe] = useState<Recipe | null>(null);
@@ -180,7 +181,7 @@ export default function RecipeFormPage() {
           setCanUndoSteps(false);
           form.setFieldsValue({
             name: '',
-            cuisine: undefined,
+            cuisine: 'Other',
             course: Course.Other,
             skillLevel: SkillLevel.Beginner,
             dietaryCategory: DietaryCategory.Other,
@@ -527,10 +528,11 @@ export default function RecipeFormPage() {
     return out;
   };
 
-  const moveSelectedSteps = (direction: -1 | 1) => {
-    if (selectedStepIds.length === 0) return;
+  const moveSelectedSteps = (direction: -1 | 1, ids?: string[]) => {
+    const targetIds = ids ?? selectedStepIds;
+    if (targetIds.length === 0) return;
     setSteps((prev) => {
-      const selected = expandSelectedStepIdsWithChildren(prev, new Set(selectedStepIds));
+      const selected = expandSelectedStepIdsWithChildren(prev, new Set(targetIds));
       const indices = prev.reduce<number[]>((acc, r, i) => { if (selected.has(r.id)) acc.push(i); return acc; }, []);
       if (indices.length === 0) return prev;
 
@@ -631,6 +633,16 @@ export default function RecipeFormPage() {
     });
   };
 
+  const deleteStepById = (id: string) => {
+    setSteps((prev) => {
+      pushStepsHistory(prev);
+      const selected = expandSelectedStepIdsWithChildren(prev, new Set([id]));
+      const remaining = prev.filter((r) => !selected.has(r.id));
+      return ensureTrailingEmptyStepRow(normalizeStepLevels(remaining), 1);
+    });
+    setSelectedStepIds((prev) => prev.filter((x) => x !== id));
+  };
+
   const deleteSelectedSteps = () => {
     if (selectedStepIds.length === 0) return;
     setSteps((prev) => {
@@ -645,10 +657,6 @@ export default function RecipeFormPage() {
   const handleSave = async () => {
     try {
       const values = await form.validateFields();
-      if (prepTimeMinutes + cookTimeMinutes < 1) {
-        toast.error('Ready In must be at least 1 minute. Preparation Time and Cooking Time cannot both be 0.');
-        return;
-      }
       const validIngredients = ingredients.filter(hasIngredientContent);
       const validSteps = steps.filter(hasStepContent);
       if (validIngredients.length < 1) {
@@ -659,29 +667,50 @@ export default function RecipeFormPage() {
         toast.error('Please add at least one instruction.');
         return;
       }
-      setSaving(true);
-      const input: RecipeInput = {
-        name: values.name.trim(),
-        cuisine: values.cuisine?.trim() ?? '',
-        course: values.course,
-        skillLevel: values.skillLevel,
-        dietaryCategory: values.dietaryCategory,
-        imageDataUrl,
-        favourite: recipe?.favourite ?? false,
-        servings: Math.max(1, Math.floor(servings || 1)),
-        yieldCount: Math.max(1, Math.floor(yieldCount || 1)),
-        prepTimeMinutes: Math.min(180, Math.max(0, Math.floor(prepTimeMinutes || 0))),
-        cookTimeMinutes: Math.min(360, Math.max(0, Math.floor(cookTimeMinutes || 0))),
-        ingredients: ingredients.filter(hasIngredientContent).map(({ id: _id, ...rest }) => rest),
-        steps: steps.filter(hasStepContent).map(({ id: _id, ...rest }) => rest),
+
+      const saveRecipe = async () => {
+        setSaving(true);
+        try {
+          const input: RecipeInput = {
+            name: values.name.trim(),
+            cuisine: values.cuisine?.trim() ?? '',
+            course: values.course,
+            skillLevel: values.skillLevel,
+            dietaryCategory: values.dietaryCategory,
+            imageDataUrl,
+            favourite: recipe?.favourite ?? false,
+            servings: Math.max(1, Math.floor(servings || 1)),
+            yieldCount: Math.max(1, Math.floor(yieldCount || 1)),
+            prepTimeMinutes: Math.min(180, Math.max(0, Math.floor(prepTimeMinutes || 0))),
+            cookTimeMinutes: Math.min(360, Math.max(0, Math.floor(cookTimeMinutes || 0))),
+            ingredients: ingredients.filter(hasIngredientContent).map(({ id: _id, ...rest }) => rest),
+            steps: steps.filter(hasStepContent).map(({ id: _id, ...rest }) => rest),
+          };
+          const saved = isEdit && recipe ? await updateRecipe(recipe.id, input) : await createRecipe(input);
+          if (saved) {
+            toast.success(<>{saved.name} saved</>);
+            navigate('/recipes');
+          }
+        } finally {
+          setSaving(false);
+        }
       };
-      const saved = isEdit && recipe ? await updateRecipe(recipe.id, input) : await createRecipe(input);
-      if (saved) {
-        toast.success(<>{saved.name} saved</>);
-        navigate('/recipes');
+
+      if (prepTimeMinutes + cookTimeMinutes < 1) {
+        Modal.confirm({
+          title: 'No prep or cooking time',
+          icon: <AlertTriangle size={20} className="text-amber-500" />,
+          content: 'Are you sure that this recipe requires no time for prep & cooking?',
+          okText: 'Proceed',
+          cancelText: 'Cancel',
+          onOk: () => { void saveRecipe(); },
+        });
+        return;
       }
-    } finally {
-      setSaving(false);
+
+      await saveRecipe();
+    } catch {
+      // form validation errors are shown inline by AntD
     }
   };
 
@@ -689,84 +718,27 @@ export default function RecipeFormPage() {
   if (isEdit && !recipe) return <div className="p-6 text-sm text-rasoi-ink/60 dark:text-white/60">Recipe not found.</div>;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
         eyebrow={t('nav.group.library')}
-        title={isEdit ? t('recipes.edit') : t('recipes.add')}
+        title={isEdit ? (watchedName.trim() ? `Edit "${watchedName.trim()}"` : t('recipes.edit')) : t('recipes.add')}
         description={isEdit ? 'Update your recipe details.' : 'Add a new recipe to your collection.'}
       />
 
-      <div className="rasoi-card p-5 sm:p-6">
-        <Form<FormValues> form={form} layout="vertical" requiredMark={false}>
-          <div className="space-y-1">
-            <div className="mb-4">
-              <Upload
-                accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml"
-                showUploadList={false}
-                className="block w-full [&_.ant-upload]:!block [&_.ant-upload]:!w-full [&_.ant-upload-select]:!block [&_.ant-upload-select]:!w-full"
-                beforeUpload={async (file) => {
-                  const allowed = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
-                  const name = file.name.toLowerCase();
-                  const extOk = ['.png', '.jpg', '.jpeg', '.webp', '.svg'].some((ext) => name.endsWith(ext));
-                  if (!allowed.includes(file.type) && !extOk) {
-                    toast.error('This file is currently not supported');
-                    return Upload.LIST_IGNORE;
-                  }
-                  if (file.size > 1024 * 1024) {
-                    toast.error('Please select an image under 1MB');
-                    return Upload.LIST_IGNORE;
-                  }
-                  try {
-                    const dataUrl = await toDataUrl(file);
-                    setImageDataUrl(dataUrl);
-                  } catch {
-                    toast.error('Could not read image.');
-                  }
-                  return Upload.LIST_IGNORE;
-                }}
-              >
-                <div className={imageDataUrl
-                  ? 'group relative flex h-44 w-full cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-rasoi-ink/10 bg-rasoi-ink/[0.04] dark:border-white/10 dark:bg-white/[0.04]'
-                  : 'group relative flex h-44 w-full cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-rasoi-ink/15 bg-rasoi-ink/[0.02] transition-colors hover:border-rasoi-primary/40 hover:bg-rasoi-primary/[0.03] dark:border-white/15 dark:bg-white/[0.02] dark:hover:border-rasoi-accent/40 dark:hover:bg-rasoi-accent/[0.04]'
-                }>
-                  {imageDataUrl ? (
-                    <img src={imageDataUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
-                  ) : (
-                    <div className="absolute inset-0 flex items-center justify-center text-rasoi-ink/10 dark:text-white/10">
-                      <UtensilsCrossed size={64} />
-                    </div>
-                  )}
-                  <div className={imageDataUrl ? 'absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/20' : 'relative z-10 flex items-center justify-center'}>
-                    <Button
-                      icon={<UploadIcon size={14} />}
-                      className={imageDataUrl ? 'opacity-0 shadow-sm transition-opacity group-hover:opacity-100' : ''}
-                    >
-                      {imageDataUrl ? t('recipes.form.image.change', { defaultValue: 'Change Image' }) : t('recipes.form.image.upload')}
-                    </Button>
-                  </div>
-                  {imageDataUrl && (
-                    <button
-                      type="button"
-                      className="absolute right-2 top-2 z-20 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-black/45 text-white transition-colors hover:bg-black/60"
-                      aria-label={t('recipes.form.image.remove')}
-                      onClick={(e) => { e.stopPropagation(); setImageDataUrl(undefined); }}
-                    >
-                      <X size={14} />
-                    </button>
-                  )}
-                </div>
-              </Upload>
-            </div>
+      <div className="rasoi-card p-4 sm:p-5">
+        <Form<FormValues> form={form} layout="vertical" requiredMark className="[&_.ant-form-item]:!mb-1.5 [&_.ant-form-item-label]:!pb-0 [&_.ant-form-item-label>label]:!text-[13px]">
+          <div className="space-y-3">
+            <section className="rounded-xl border border-rasoi-ink/10 p-4 dark:border-white/10">
+              <div className="mb-3"><span className="inline-flex items-center gap-2 text-sm font-semibold text-rasoi-role-text"><ClipboardList size={16} className="text-sky-600 dark:text-sky-400" />Overview</span></div>
+              <div className="space-y-0">
 
-            <div className="pt-2">
-              <h3 className="text-sm font-semibold text-rasoi-role-text">Overview</h3>
-            </div>
-
-            <Form.Item name="name" label={t('recipes.form.name')} rules={[{ required: true, message: t('recipes.form.validation.name') }]}>
+            <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_220px] md:items-stretch">
+              <div className="min-w-0">
+<Form.Item name="name" label={t('recipes.form.name')} rules={[{ required: true, message: t('recipes.form.validation.name') }]}>
               <Input placeholder={t('recipes.form.name.placeholder')} />
             </Form.Item>
 
-            <div className="grid gap-x-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-2 [&_.ant-form-item]:min-w-0">
               <Form.Item name="dietaryCategory" label={t('recipes.form.dietaryCategory')} rules={[{ required: true, message: t('recipes.form.validation.dietaryCategory') }]}>
                 <Select
                   showSearch
@@ -876,19 +848,73 @@ export default function RecipeFormPage() {
                 />
               </Form.Item>
             </div>
+              </div>
+            <div className="md:h-full">
+              <Upload
+                accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml"
+                showUploadList={false}
+                className="block w-full [&_.ant-upload]:!block [&_.ant-upload]:!w-full [&_.ant-upload-select]:!block [&_.ant-upload-select]:!w-full"
+                beforeUpload={async (file) => {
+                  const allowed = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
+                  const name = file.name.toLowerCase();
+                  const extOk = ['.png', '.jpg', '.jpeg', '.webp', '.svg'].some((ext) => name.endsWith(ext));
+                  if (!allowed.includes(file.type) && !extOk) {
+                    toast.error('This file is currently not supported');
+                    return Upload.LIST_IGNORE;
+                  }
+                  if (file.size > 1024 * 1024) {
+                    toast.error('Please select an image under 1MB');
+                    return Upload.LIST_IGNORE;
+                  }
+                  try {
+                    const dataUrl = await toDataUrl(file);
+                    setImageDataUrl(dataUrl);
+                  } catch {
+                    toast.error('Could not read image.');
+                  }
+                  return Upload.LIST_IGNORE;
+                }}
+              >
+                <div className={imageDataUrl
+                  ? 'group relative flex h-28 w-full md:h-full md:min-h-[220px] cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-rasoi-ink/10 bg-rasoi-ink/[0.04] dark:border-white/10 dark:bg-white/[0.04]'
+                  : 'group relative flex h-28 w-full md:h-full md:min-h-[220px] cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-rasoi-ink/15 bg-rasoi-ink/[0.02] transition-colors hover:border-rasoi-primary/40 hover:bg-rasoi-primary/[0.03] dark:border-white/15 dark:bg-white/[0.02] dark:hover:border-rasoi-accent/40 dark:hover:bg-rasoi-accent/[0.04]'
+                }>
+                  {imageDataUrl ? (
+                    <img src={imageDataUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                  ) : (
+                    <div className="absolute inset-0 flex items-center justify-center text-rasoi-ink/10 dark:text-white/10">
+                      <UtensilsCrossed size={64} />
+                    </div>
+                  )}
+                  <div className={imageDataUrl ? 'absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/20' : 'relative z-10 flex items-center justify-center'}>
+                    <Button
+                      icon={<UploadIcon size={14} />}
+                      className={imageDataUrl ? 'opacity-0 shadow-sm transition-opacity group-hover:opacity-100' : ''}
+                    >
+                      {imageDataUrl ? t('recipes.form.image.change', { defaultValue: 'Change Image' }) : t('recipes.form.image.upload')}
+                    </Button>
+                  </div>
+                  {imageDataUrl && (
+                    <button
+                      type="button"
+                      className="absolute right-2 top-2 z-20 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-black/45 text-white transition-colors hover:bg-black/60"
+                      aria-label={t('recipes.form.image.remove')}
+                      onClick={(e) => { e.stopPropagation(); setImageDataUrl(undefined); }}
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
+              </Upload>
+            </div>
+            </div>
+              </div>
+            </section>
+            <section className="rounded-xl border border-rasoi-ink/10 p-4 dark:border-white/10">
+              <div className="mb-3"><span className="inline-flex items-center gap-2 text-sm font-semibold text-rasoi-role-text"><Clock size={16} className="text-violet-600 dark:text-violet-400" />Servings &amp; Time</span></div>
+              <div className="space-y-0">
 
-            <div className="pt-2">
-              <h4 className="text-xs font-semibold uppercase tracking-[0.03em] text-rasoi-ink/45 dark:text-white/45">Servings &amp; Time</h4>
-              <div className="mt-2 grid gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-5">
-                <Form.Item label="Serving(s)" className="!mb-0">
-                  <InputNumber
-                    min={1}
-                    precision={0}
-                    value={servings}
-                    onChange={(v) => setServings(typeof v === 'number' ? v : 1)}
-                    className="!w-full"
-                  />
-                </Form.Item>
+              <div className="grid grid-cols-1 gap-x-3 gap-y-1 md:grid-cols-2 xl:grid-cols-5 [&_.ant-form-item]:!min-w-0 [&_.ant-form-item-control]:!min-w-0 [&_.ant-form-item-control-input]:!min-w-0 [&_.ant-form-item-control-input-content]:!min-w-0">
                 <Form.Item label="Yield" className="!mb-0">
                   <InputNumber
                     min={1}
@@ -898,7 +924,17 @@ export default function RecipeFormPage() {
                     className="!w-full"
                   />
                 </Form.Item>
-                <Form.Item label="Preparation Time (in minutes)" className="!mb-0">
+                <Form.Item label="Servings" className="!mb-0">
+                  <InputNumber
+                    min={1}
+                    precision={0}
+                    value={servings}
+                    onChange={(v) => setServings(typeof v === 'number' ? v : 1)}
+                    className="!w-full"
+                    addonAfter="per person"
+                  />
+                </Form.Item>
+                <Form.Item label="Prep Time" className="!mb-0">
                   <InputNumber
                     min={0}
                     max={180}
@@ -909,9 +945,10 @@ export default function RecipeFormPage() {
                       setPrepTimeMinutes(n > 180 || n < 0 ? 0 : n);
                     }}
                     className="!w-full"
+                    addonAfter="min"
                   />
                 </Form.Item>
-                <Form.Item label="Cooking Time (in minutes)" className="!mb-0">
+                <Form.Item label="Cooking Time" className="!mb-0">
                   <InputNumber
                     min={0}
                     max={360}
@@ -922,24 +959,26 @@ export default function RecipeFormPage() {
                       setCookTimeMinutes(n > 360 || n < 0 ? 0 : n);
                     }}
                     className="!w-full"
+                    addonAfter="min"
                   />
                 </Form.Item>
-                <div className="flex items-end">
+                <Form.Item label={<span aria-hidden="true">&nbsp;</span>} colon={false} className="!mb-0 md:col-span-2 xl:col-span-1">
                   <Alert
-                    type="info"
+                    type="warning"
                     showIcon
                     icon={<Clock size={14} />}
-                    className="!w-full !py-1 !px-2.5"
+                    className="!w-full !min-h-8 !items-center !py-0 !px-2.5"
                     message={<span className="text-[0.8125rem] font-medium">Ready In: {formatDurationMinutes(prepTimeMinutes + cookTimeMinutes)}</span>}
                   />
-                </div>
+                </Form.Item>
               </div>
-            </div>
+              </div>
+            </section>
+            <section className="rounded-xl border border-rasoi-ink/10 p-4 dark:border-white/10">
+              <div className="mb-3"><span className="inline-flex items-center gap-2 text-sm font-semibold text-rasoi-role-text"><ShoppingBasket size={16} className="text-emerald-600 dark:text-emerald-400" />Ingredients</span></div>
+              <div className="space-y-0">
 
-            <div className="pt-4">
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="text-sm font-semibold text-rasoi-role-text">Ingredients</h3>
-                <div className="flex items-center gap-1">
+              <div className="-mt-1 flex items-center justify-end gap-1">
                   <Tooltip title="Undo delete">
                     <Button
                       type="text"
@@ -981,14 +1020,13 @@ export default function RecipeFormPage() {
                       onClick={deleteSelectedIngredients}
                     />
                   </Tooltip>
-                </div>
               </div>
-              <div className="mt-3 overflow-x-auto rounded-xl border border-rasoi-ink/10 dark:border-white/10">
+              <div className="mt-1 overflow-x-auto">
                 <div className="max-h-[292px] overflow-y-auto">
                   <table className="w-full min-w-[720px] text-sm">
                     <thead className="sticky top-0 z-10 bg-rasoi-paper dark:bg-rasoi-role-surface">
                       <tr className="text-left text-xs font-semibold uppercase tracking-[0.03em] text-rasoi-ink/55 dark:text-white/55">
-                        <th className="w-12 px-3 py-2.5">
+                        <th className="w-9 px-1.5 py-1.5">
                           <Checkbox
                             checked={allSelected}
                             indeterminate={someSelected}
@@ -996,33 +1034,35 @@ export default function RecipeFormPage() {
                             aria-label="Select all ingredients"
                           />
                         </th>
-                        <th className="w-12 px-3 py-2.5">#</th>
-                        <th className="px-3 py-2.5">Ingredient</th>
-                        <th className="w-28 px-3 py-2.5">Quantity</th>
-                        <th className="w-36 px-3 py-2.5">Measure</th>
-                        <th className="px-3 py-2.5">Comments</th>
-                        <th className="w-24 px-3 py-2.5 text-center">Main</th>
+                        <th className="w-8 px-1.5 py-1.5">#</th>
+                        <th className="px-1.5 py-1.5">Ingredient</th>
+                        <th className="w-16 px-1.5 py-1.5">Qty</th>
+                        <th className="w-28 px-1.5 py-1.5">Measure</th>
+                        <th className="px-1.5 py-1.5">Comments</th>
+                        <th className="w-14 px-1.5 py-1.5 text-center">Main?</th>
                       </tr>
                     </thead>
                     <tbody>
                       {ingredients.map((row, idx) => (
-                        <tr key={row.id} className="border-t border-rasoi-ink/8 dark:border-white/8">
-                          <td className="px-3 py-1.5">
+                        <tr key={row.id} className={`border-t border-rasoi-ink/8 dark:border-white/8 ${idx % 2 === 1 ? 'bg-rasoi-ink/[0.02] dark:bg-white/[0.02]' : ''}`}>
+                          <td className="px-1.5 py-0.5">
                             <Checkbox
                               checked={selectedSet.has(row.id)}
                               onChange={(e) => toggleSelectIngredient(row.id, e.target.checked)}
                               aria-label={`Select ingredient ${idx + 1}`}
                             />
                           </td>
-                          <td className="px-3 py-1.5 text-xs text-rasoi-ink/45 dark:text-white/45">{idx + 1}</td>
-                          <td className="px-2 py-1.5">
+                          <td className="px-1.5 py-0.5 text-xs text-rasoi-ink/45 dark:text-white/45">{idx + 1}</td>
+                          <td className="px-1.5 py-1">
                             <Input
+                              size="small"
                               value={row.ingredient}
                               onChange={(e) => updateIngredient(idx, { ingredient: e.target.value })}
                             />
                           </td>
-                          <td className="px-2 py-1.5">
+                          <td className="px-1.5 py-1">
                             <InputNumber
+                              size="small"
                               value={row.quantity}
                               min={0}
                               controls={false}
@@ -1030,8 +1070,9 @@ export default function RecipeFormPage() {
                               onChange={(v) => updateIngredient(idx, { quantity: typeof v === 'number' ? v : null })}
                             />
                           </td>
-                          <td className="px-2 py-1.5">
+                          <td className="px-1.5 py-1">
                             <Select
+                              size="small"
                               value={row.measure || undefined}
                               allowClear
                               showSearch
@@ -1067,13 +1108,14 @@ export default function RecipeFormPage() {
                               }}
                             />
                           </td>
-                          <td className="px-2 py-1.5">
+                          <td className="px-1.5 py-1">
                             <Input
+                              size="small"
                               value={row.comments}
                               onChange={(e) => updateIngredient(idx, { comments: e.target.value })}
                             />
                           </td>
-                          <td className="px-3 py-1.5 text-center">
+                          <td className="px-1.5 py-0.5 text-center">
                             <Checkbox
                               checked={row.isMainIngredient}
                               onChange={(e) => {
@@ -1081,7 +1123,7 @@ export default function RecipeFormPage() {
                                 if (checked) {
                                   const mainCount = ingredients.filter((r) => r.isMainIngredient).length;
                                   if (mainCount >= 3) {
-                                    toast.error('You can mark up to 3 main ingredients only.');
+                                    toast.error('A maximum of 3 ingredients can be marked as main ingredient');
                                     return;
                                   }
                                 }
@@ -1096,159 +1138,139 @@ export default function RecipeFormPage() {
                   </table>
                 </div>
               </div>
-            </div>
+              </div>
+            </section>
+            <section className="rounded-xl border border-rasoi-ink/10 p-4 dark:border-white/10">
+              <div className="mb-3"><span className="inline-flex items-center gap-2 text-sm font-semibold text-rasoi-role-text"><ChefHat size={16} className="text-amber-600 dark:text-amber-400" />Method</span></div>
+              <div className="space-y-0">
 
-            <div className="pt-4">
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="text-sm font-semibold text-rasoi-role-text">Method</h3>
+              <div className="-mt-1 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 px-0.5">
+                  <Checkbox
+                    checked={allStepsSelected}
+                    indeterminate={someStepsSelected}
+                    onChange={(e) => toggleSelectAllSteps(e.target.checked)}
+                    aria-label="Select all steps"
+                  />
+                  <span className="text-xs text-rasoi-ink/50 dark:text-white/50">Select all</span>
+                </div>
                 <div className="flex items-center gap-1">
                   <Tooltip title="Undo delete">
-                    <Button
-                      type="text"
-                      size="small"
-                      aria-label="Undo step delete"
-                      icon={<Undo2 size={16} />}
-                      disabled={!canUndoSteps}
-                      onClick={undoSteps}
-                    />
+                    <Button type="text" size="small" aria-label="Undo step delete" icon={<Undo2 size={16} />} disabled={!canUndoSteps} onClick={undoSteps} />
                   </Tooltip>
                   <Tooltip title="Convert to sub-step">
-                    <Button
-                      type="text"
-                      size="small"
-                      aria-label="Convert selected steps to sub-steps"
-                      icon={<IndentIncrease size={16} />}
-                      disabled={!canIndentSelection}
-                      onClick={indentSelectedSteps}
-                    />
+                    <Button type="text" size="small" aria-label="Convert selected steps to sub-steps" icon={<IndentIncrease size={16} />} disabled={!canIndentSelection} onClick={indentSelectedSteps} />
                   </Tooltip>
                   <Tooltip title="Convert to step">
-                    <Button
-                      type="text"
-                      size="small"
-                      aria-label="Convert selected sub-steps to steps"
-                      icon={<IndentDecrease size={16} />}
-                      disabled={!canOutdentSelection}
-                      onClick={outdentSelectedSteps}
-                    />
+                    <Button type="text" size="small" aria-label="Convert selected sub-steps to steps" icon={<IndentDecrease size={16} />} disabled={!canOutdentSelection} onClick={outdentSelectedSteps} />
                   </Tooltip>
                   <Tooltip title="Move up">
-                    <Button
-                      type="text"
-                      size="small"
-                      aria-label="Move selected steps up"
-                      icon={<ArrowUp size={16} />}
-                      disabled={selectedStepIds.length === 0}
-                      onClick={() => moveSelectedSteps(-1)}
-                    />
+                    <Button type="text" size="small" aria-label="Move selected steps up" icon={<ArrowUp size={16} />} disabled={selectedStepIds.length === 0} onClick={() => moveSelectedSteps(-1)} />
                   </Tooltip>
                   <Tooltip title="Move down">
-                    <Button
-                      type="text"
-                      size="small"
-                      aria-label="Move selected steps down"
-                      icon={<ArrowDown size={16} />}
-                      disabled={selectedStepIds.length === 0}
-                      onClick={() => moveSelectedSteps(1)}
-                    />
+                    <Button type="text" size="small" aria-label="Move selected steps down" icon={<ArrowDown size={16} />} disabled={selectedStepIds.length === 0} onClick={() => moveSelectedSteps(1)} />
                   </Tooltip>
                   <Tooltip title="Delete">
-                    <Button
-                      type="text"
-                      size="small"
-                      aria-label="Delete selected steps"
-                      icon={<Trash2 size={16} />}
-                      disabled={selectedStepIds.length === 0}
-                      className="!text-red-500 hover:!bg-red-500/10 hover:!text-red-500 disabled:!text-rasoi-ink/25 dark:disabled:!text-white/25"
-                      onClick={deleteSelectedSteps}
-                    />
+                    <Button type="text" size="small" aria-label="Delete selected steps" icon={<Trash2 size={16} />} disabled={selectedStepIds.length === 0} className="!text-red-500 hover:!bg-red-500/10 hover:!text-red-500 disabled:!text-rasoi-ink/25 dark:disabled:!text-white/25" onClick={deleteSelectedSteps} />
                   </Tooltip>
                 </div>
               </div>
-              <div className="mt-3 overflow-x-auto rounded-xl border border-rasoi-ink/10 dark:border-white/10">
-                <div className="max-h-[320px] overflow-y-auto">
-                  <table className="w-full min-w-[560px] text-sm">
-                    <thead className="sticky top-0 z-10 bg-rasoi-paper dark:bg-rasoi-role-surface">
-                      <tr className="text-left text-xs font-semibold uppercase tracking-[0.03em] text-rasoi-ink/55 dark:text-white/55">
-                        <th className="w-12 px-3 py-2.5">
-                          <Checkbox
-                            checked={allStepsSelected}
-                            indeterminate={someStepsSelected}
-                            onChange={(e) => toggleSelectAllSteps(e.target.checked)}
-                            aria-label="Select all steps"
-                          />
-                        </th>
-                        <th className="w-20 px-3 py-2.5">#</th>
-                        <th className="px-3 py-2.5">Instruction</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(() => {
-                        let stepNum = 0;
-                        let subNum = 0;
-                        return steps.map((row, idx) => {
-                          if (row.level === 0) { stepNum += 1; subNum = 0; }
-                          else { subNum += 1; }
-                          const displayNum = row.level === 0 ? String(stepNum) : `${stepNum}.${subNum}`;
-                          return (
-                            <tr key={row.id} className="border-t border-rasoi-ink/8 align-top dark:border-white/8">
-                              <td className="px-3 py-2">
-                                <Checkbox
-                                  checked={selectedStepSet.has(row.id)}
-                                  onChange={(e) => toggleSelectStep(row.id, e.target.checked)}
-                                  aria-label={`Select step ${displayNum}`}
+              <div className="mt-1 space-y-1">
+                <div className="max-h-[420px] space-y-1 overflow-y-auto pr-3">
+                  {(() => {
+                    let stepNum = 0;
+                    let subNum = 0;
+                    return steps.map((row, idx) => {
+                      if (row.level === 0) { stepNum += 1; subNum = 0; }
+                      else { subNum += 1; }
+                      const displayNum = row.level === 0 ? String(stepNum) : `${stepNum}.${subNum}`;
+                      const canIndent = row.level === 0 && idx > 0;
+                      const canOutdent = row.level === 1;
+                      return (
+                        <div key={row.id} className="py-1">
+                          <div className="flex items-center gap-1.5">
+                            <Checkbox
+                              checked={selectedStepSet.has(row.id)}
+                              onChange={(e) => toggleSelectStep(row.id, e.target.checked)}
+                              aria-label={`Select step ${displayNum}`}
+                            />
+                            <span className="inline-flex min-w-0 items-center gap-1 text-sm font-medium text-rasoi-role-text">
+                              {row.level === 1 ? (
+                                <>
+                                  <span className="text-rasoi-ink/55 dark:text-white/55">Step {stepNum}</span>
+                                  <ChevronsRight size={14} className="text-rasoi-ink/45 dark:text-white/45" aria-hidden="true" />
+                                </>
+                              ) : null}
+                              <span>Step {displayNum}</span>
+                            </span>
+                            <div className="ml-auto flex items-center">
+                              <Tooltip title={canOutdent ? 'Convert to step' : 'Convert to sub-step'}>
+                                <Button
+                                  type="text"
+                                  size="small"
+                                  className="!h-7 !w-7 !min-w-0 !p-0"
+                                  aria-label={canOutdent ? `Convert sub-step ${displayNum} to step` : `Convert step ${displayNum} to sub-step`}
+                                  icon={canOutdent ? <IndentDecrease size={15} /> : <IndentIncrease size={15} />}
+                                  disabled={!canIndent && !canOutdent}
+                                  onClick={() => (canOutdent ? outdentStepById(row.id) : indentStepById(row.id))}
                                 />
-                              </td>
-                              <td className={`py-2 text-xs text-rasoi-ink/45 dark:text-white/45 ${row.level === 1 ? 'pl-7 pr-2' : 'px-3'}`}>
-                                <div className="flex items-center gap-1">
-                                  {row.level === 0 && idx > 0 && (
-                                    <Tooltip title="Convert to sub-step">
-                                      <Button
-                                        type="text"
-                                        size="small"
-                                        className="!h-6 !w-6 !min-w-0 !p-0"
-                                        aria-label={`Convert step ${displayNum} to sub-step`}
-                                        icon={<IndentIncrease size={14} />}
-                                        onClick={() => indentStepById(row.id)}
-                                      />
-                                    </Tooltip>
-                                  )}
-                                  {row.level === 1 && (
-                                    <Tooltip title="Convert to step">
-                                      <Button
-                                        type="text"
-                                        size="small"
-                                        className="!h-6 !w-6 !min-w-0 !p-0"
-                                        aria-label={`Convert sub-step ${displayNum} to step`}
-                                        icon={<IndentDecrease size={14} />}
-                                        onClick={() => outdentStepById(row.id)}
-                                      />
-                                    </Tooltip>
-                                  )}
-                                  <span className="min-w-[1.75rem]">{displayNum}</span>
-                                </div>
-                              </td>
-                              <td className="px-2 py-2">
-                                <MarkdownEditor
-                                  value={row.instruction}
-                                  ariaLabel={`Step ${displayNum} instruction`}
-                                  onChange={(v) => updateStep(idx, { instruction: v })}
-                                  minRows={2}
+                              </Tooltip>
+                              {idx > 0 ? (
+                                <Tooltip title="Move up">
+                                  <Button
+                                    type="text"
+                                    size="small"
+                                    className="!h-7 !w-7 !min-w-0 !p-0"
+                                    aria-label={`Move step ${displayNum} up`}
+                                    icon={<ArrowUp size={15} />}
+                                    onClick={() => moveSelectedSteps(-1, [row.id])}
+                                  />
+                                </Tooltip>
+                              ) : null}
+                              {idx < steps.length - 1 ? (
+                                <Tooltip title="Move down">
+                                  <Button
+                                    type="text"
+                                    size="small"
+                                    className="!h-7 !w-7 !min-w-0 !p-0"
+                                    aria-label={`Move step ${displayNum} down`}
+                                    icon={<ArrowDown size={15} />}
+                                    onClick={() => moveSelectedSteps(1, [row.id])}
+                                  />
+                                </Tooltip>
+                              ) : null}
+                              <Tooltip title="Delete">
+                                <Button
+                                  type="text"
+                                  size="small"
+                                  className="!h-7 !w-7 !min-w-0 !p-0 !text-red-500 hover:!bg-red-500/10 hover:!text-red-500"
+                                  aria-label={`Delete step ${displayNum}`}
+                                  icon={<Trash2 size={15} />}
+                                  onClick={() => deleteStepById(row.id)}
                                 />
-                              </td>
-                            </tr>
-                          );
-                        });
-                      })()}
-                    </tbody>
-                  </table>
+                              </Tooltip>
+                            </div>
+                          </div>
+                          <div className="mt-1">
+                            <MarkdownEditor
+                              value={row.instruction}
+                              ariaLabel={`Step ${displayNum} instruction`}
+                              onChange={(v) => updateStep(idx, { instruction: v })}
+                              minRows={2}
+                            />
+                          </div>
+                        </div>
+                      );
+                    });
+                  })()}
                 </div>
               </div>
-            </div>
+              </div>
+            </section>
           </div>
         </Form>
 
-        <div className="mt-6 flex items-center justify-end gap-2">
+        <div className="sticky bottom-0 z-10 -mx-4 -mb-4 mt-6 flex items-center justify-end gap-2 border-t border-rasoi-ink/10 bg-rasoi-paper/95 px-4 py-3 backdrop-blur dark:border-white/10 dark:bg-rasoi-role-surface/95 sm:-mx-5 sm:-mb-5 sm:px-5">
           <Button onClick={() => navigate(-1)}>{t('common.cancel')}</Button>
           <Button type="primary" loading={saving} onClick={() => void handleSave()}>
             {isEdit ? t('common.save') : t('common.create')}

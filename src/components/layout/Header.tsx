@@ -1,5 +1,5 @@
 import { Button, Tooltip } from 'antd';
-import { ArrowLeft, Menu, Moon, Sun } from 'lucide-react';
+import { AArrowDown, AArrowUp, ArrowLeft, Menu, Moon, Sun } from 'lucide-react';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useSettings } from '../../context/SettingsContext';
 import { useI18n } from '../../i18n';
@@ -14,7 +14,7 @@ interface HeaderProps {
 
 export default function Header({ onOpenSidebar, onBack, canGoBack }: HeaderProps) {
   const { theme } = useTheme();
-  const { updateSettings } = useSettings();
+  const { settings, updateSettings } = useSettings();
   const { t } = useI18n();
 
   const handleToggleTheme = () => {
@@ -49,6 +49,34 @@ export default function Header({ onOpenSidebar, onBack, canGoBack }: HeaderProps
           <UniversalSearch className="max-w-[24rem]" />
         </div>
 
+        <Tooltip title="Decrease font size">
+          <Button
+            type="text"
+            aria-label="Decrease font size"
+            icon={<AArrowDown size={18} />}
+            disabled={(settings.fontSize ?? 'medium') === 'small'}
+            onClick={() => {
+              const order = ['small', 'medium', 'large'] as const;
+              const current = settings.fontSize ?? 'medium';
+              const idx = order.indexOf(current);
+              if (idx > 0) void updateSettings({ fontSize: order[idx - 1]! });
+            }}
+          />
+        </Tooltip>
+        <Tooltip title="Increase font size">
+          <Button
+            type="text"
+            aria-label="Increase font size"
+            icon={<AArrowUp size={18} />}
+            disabled={(settings.fontSize ?? 'medium') === 'large'}
+            onClick={() => {
+              const order = ['small', 'medium', 'large'] as const;
+              const current = settings.fontSize ?? 'medium';
+              const idx = order.indexOf(current);
+              if (idx < order.length - 1) void updateSettings({ fontSize: order[idx + 1]! });
+            }}
+          />
+        </Tooltip>
         <Button
           type="text"
           aria-label={t(theme === 'dark' ? 'theme.toLight' : 'theme.toDark')}

@@ -13,11 +13,12 @@ import HomePage from './pages/HomePage';
 import RecipesPage from './pages/RecipesPage';
 import RecipeDetailPage from './pages/RecipeDetailPage';
 import RecipeFormPage from './pages/RecipeFormPage';
+import RecipeCookModePage from './pages/RecipeCookModePage';
 import CollectionsPage from './pages/CollectionsPage';
 import FavouritesPage from './pages/FavouritesPage';
 import SettingsPage from './pages/SettingsPage';
 import { useI18n } from './i18n';
-import { SettingsProvider } from './context/SettingsContext';
+import { SettingsProvider, useSettings } from './context/SettingsContext';
 
 function BootGate() {
   const [ready, setReady] = useState(false);
@@ -33,32 +34,32 @@ function BootGate() {
   }
 
   return (
-    <SettingsProvider>
-      <HashRouter>
-        <Routes>
-          <Route element={<Layout />}>
-            <Route index element={<HomePage />} />
-            <Route path="recipes" element={<RecipesPage />} />
-            <Route path="recipes/new" element={<RecipeFormPage />} />
-            <Route path="recipes/:id/edit" element={<RecipeFormPage />} />
-            <Route path="recipes/:id" element={<RecipeDetailPage />} />
-            <Route path="collections" element={<CollectionsPage />} />
-            <Route path="favourites" element={<FavouritesPage />} />
-            <Route path="settings" element={<SettingsPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        </Routes>
-      </HashRouter>
-    </SettingsProvider>
+    <HashRouter>
+      <Routes>
+        <Route path="recipes/:id/cook" element={<RecipeCookModePage />} />
+        <Route element={<Layout />}>
+          <Route index element={<HomePage />} />
+          <Route path="recipes" element={<RecipesPage />} />
+          <Route path="recipes/new" element={<RecipeFormPage />} />
+          <Route path="recipes/:id/edit" element={<RecipeFormPage />} />
+          <Route path="recipes/:id" element={<RecipeDetailPage />} />
+          <Route path="collections" element={<CollectionsPage />} />
+          <Route path="favourites" element={<FavouritesPage />} />
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    </HashRouter>
   );
 }
 
 function ThemedApplication() {
   const { theme } = useTheme();
+  const { settings } = useSettings();
 
   return (
     <ConfigProvider
-      theme={createRasoiTheme(theme)}
+      theme={createRasoiTheme(theme, settings.fontSize, settings.boldText)}
       componentSize="middle"
       modal={{ styles: { body: { maxHeight: 'calc(100vh - 220px)', overflowY: 'auto', paddingRight: 8 } } }}
     >
@@ -79,7 +80,9 @@ function ThemedApplication() {
 export default function App() {
   return (
     <ThemeProvider>
-      <ThemedApplication />
+      <SettingsProvider>
+        <ThemedApplication />
+      </SettingsProvider>
     </ThemeProvider>
   );
 }

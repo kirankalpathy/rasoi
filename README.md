@@ -8,149 +8,222 @@
 
 **Personal Notes & Recipes for your kitchen.**
 
-Rasoi is a local-first desktop recipe app for collecting, organizing, and cooking from your personal recipes. Your data stays on your device in a local SQLite database — no cloud account needed.
+Rasoi is a local-first desktop recipe app for collecting, organizing, and cooking from your personal recipes. Your data stays on your device in a local SQLite database — no cloud account, no lock-in.
 
 ---
 
-## What is Rasoi?
+## Table of Contents
 
-Rasoi helps you keep your recipes in one clean, private place. It’s built for everyday cooking: save recipes, organize them, find them quickly, and export them when you need.
-
-### Why Rasoi?
-
-- **Local-first & private** — recipes are stored on your device.
-- **Built for cooking** — ingredients, steps, servings, prep/cook times, and dietary details in one view.
-- **Clean and fast** — simple interface with light/dark themes and desktop-friendly navigation.
-
-### What you can do
-
-- **Create recipes** — add name, image, cuisine, course, dietary category, skill level, servings/yield, prep/cook time, ingredients, and method steps.
-- **Organize recipes** — browse all recipes, favourites, and collections; filter, search, sort, and group recipes.
-- **Cook with clarity** — view structured ingredients and step-by-step instructions, including sub-steps and markdown formatting.
-- **Export PDFs** — export a recipe as a nicely formatted PDF.
-- **Customize appearance** — adjust theme, font size, bold text, and title bar options in Settings.
+- [Features](#features)
+- [Cook Mode](#cook-mode)
+- [Tech Stack](#tech-stack)
+- [Getting Started](#getting-started)
+- [Development Scripts](#development-scripts)
+- [Build & Release](#build--release)
+- [Data & Privacy](#data--privacy)
+- [Project Structure](#project-structure)
+- [Contributing / Development Guidelines](#contributing--development-guidelines)
+- [License](#license)
 
 ---
 
-## Download & Install
+## Features
 
-### macOS
+### Recipe management
+- **Create and edit recipes** with name, image, cuisine, course, dietary category, skill level, servings/yield, prep/cook time, ingredients, and step-by-step method.
+- **Rich ingredients**: quantity, measure, comments, and main-ingredient marking.
+- **Method steps**: clear step ordering, markdown-capable instructions, and substep support.
+- **Validation and safeguards**: required-field validation, delete confirmation, undo/restore toast flow, and helpful time warnings.
 
-1. Download the `.dmg` file from the [latest release](https://github.com/<your-user>/rasoi/releases).
-2. Open the `.dmg` and drag **Rasoi** into your **Applications** folder.
-3. **First launch (one-time):** macOS may warn that Rasoi is from an unidentified developer. To allow it:
-   - Open **System Settings → Privacy & Security**.
-   - In **Security**, click **Open Anyway** for Rasoi.
-   - Open Rasoi again; it should launch normally after that.
-4. Future updates can be installed from **Settings → Updates** once updater signing/release setup is configured.
+### Organize and discover
+- **Browse recipes** in a responsive card/list experience with search, filters, sort, group, and pagination.
+- **Persisted view state** so your browsing preferences are retained.
+- **Favourites** for quick access to go-to recipes.
+- **Collections** to group recipes by occasion, cuisine, meal plan, or any personal system.
 
-> **Note:** The Privacy & Security step is a one-time activity on macOS for unsigned/unnotarized builds.
+### Cook with confidence
+- **Recipe detail view**: clean layout with key metadata, tags, ingredients, and method.
+- **Cook Mode**: immersive, hands-free cooking flow (see [Cook Mode](#cook-mode)).
+- **PDF export**: export a recipe as a beautifully formatted PDF for printing or sharing.
 
-### Windows
+### Personalize
+- **Appearance settings**: light/dark/system theme, font size, bold text, and display preferences.
+- **Global settings application**: appearance preferences are applied consistently across the app.
+- **Local-first by default**: fast startup and private data storage on your machine.
 
-1. Download the `.exe` installer from the [latest release](https://github.com/<your-user>/rasoi/releases).
-2. Run the installer and follow the on-screen steps.
-3. If Windows SmartScreen shows a warning, click **More info → Run anyway**.
-4. Future updates can be installed from **Settings → Updates** once updater signing/release setup is configured.
-
-> **Note:** The SmartScreen warning is a one-time activity for unsigned builds.
-
----
-
-## How to Use Rasoi
-
-### Everyday tasks
-
-- **Add a recipe:** go to *Recipes* → *Add Recipe* → fill in details, ingredients, and method steps.
-- **Edit a recipe:** open a recipe and click *Edit*.
-- **Favourite a recipe:** use the favourite action on recipe cards or the recipe detail page.
-- **Find recipes quickly:** use search, filters, sort, and grouping in Recipes/Favourites.
-- **Export a recipe:** open a recipe detail page and click *Export PDF*.
-- **Check for updates:** open *Settings → Updates*.
-
-### Recipe details
-
-- **Ingredients** — add quantity, measure, comments, and mark main ingredients.
-- **Method** — write steps with markdown formatting; supports sub-steps and reorder/indent controls.
-- **Metadata** — servings, yield, prep time, cook time, ready-in time, cuisine, course, skill level, and dietary category.
+### Desktop updates
+- **In-app updates** in the installed desktop app: check for updates, download/install, view progress, and restart when ready.
+- **About information**: version, build, and channel visible in Settings.
 
 ---
 
-## Updates
+## Cook Mode
 
-Rasoi includes a built-in updater (Tauri updater).
+Cook Mode is Rasoi’s hands-free, immersive cooking experience designed to keep you focused while you cook.
 
-1. Open **Settings → Updates**.
-2. Click **Check for Updates**.
-3. If an update is available, click **Download & install**, then **Restart** when prompted.
-
-For updater releases to work, the repository must have:
-- valid Tauri updater public key in `src-tauri/tauri.conf.json`
-- `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` GitHub Actions secrets
-- release workflow producing signed updater artifacts including `latest.json`
+- **Launch**: open a recipe and click **Cook Mode**.
+- **Intro screen**: shows recipe image/name, a Cook Mode badge, and **Get Started**.
+- **Ingredients checklist**: review ingredients one by one, tap to check them off, and see main ingredients clearly marked. Long lists scroll inside the checklist area.
+- **Step-by-step cooking**: view one method step at a time with large, readable text and progress tracking.
+- **Navigation**: use on-screen Previous/Next controls or keyboard arrows/Enter; Esc requests exit.
+- **Cook timer**: elapsed cook time is shown alongside the current clock; it runs during cooking, pulses while active, and freezes on completion.
+- **Stay awake**: optional Screen Wake Lock toggle (default on) helps keep your screen awake while cooking; falls back gracefully if unsupported.
+- **Theme toggle**: switch light/dark during Cook Mode without leaving the flow.
+- **Safe exit**: exiting asks for confirmation so you don’t accidentally leave mid-cook.
+- **Completion**: shows a finish screen with recipe name and total time taken, with options to go back to the recipe or cook again.
 
 ---
 
-## For Developers
+## Tech Stack
+
+- **Desktop shell**: [Tauri 2](https://tauri.app/)
+- **Frontend**: [React 19](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/)
+- **Build tool**: [Vite](https://vite.dev/)
+- **UI**: [Ant Design](https://ant.design/) + [Tailwind CSS](https://tailwindcss.com/)
+- **Icons**: [Lucide React](https://lucide.dev/)
+- **Dates/time utilities**: [dayjs](https://day.js.org/)
+- **Local database**: SQLite via [`@tauri-apps/plugin-sql`](https://tauri.app/plugin/sql/)
+- **PDF export**: [jsPDF](https://github.com/parallax/jsPDF) + [jspdf-autotable](https://github.com/simonbengtsson/jsPDF-AutoTable)
+- **Desktop updater**: [`@tauri-apps/plugin-updater`](https://tauri.app/plugin/updater/)
+
+---
+
+## Getting Started
 
 ### Prerequisites
 
-- **Node.js** (recent version)
-- **Rust toolchain** (stable) — [rustup.rs](https://rustup.rs/)
-- **Platform build tools:**
-  - **macOS:** Xcode Command Line Tools (`xcode-select --install`)
-  - **Windows:** Visual Studio C++ Build Tools + WebView2 Runtime
+- [Node.js](https://nodejs.org/) (LTS recommended)
+- [Rust](https://www.rust-lang.org/tools/install) (stable)
+- Tauri platform prerequisites for your OS: [Tauri prerequisites](https://tauri.app/start/prerequisites/)
 
-### Get started
+### Install dependencies
 
 ```bash
 npm install
+```
+
+### Run in development (desktop)
+
+```bash
 npm run tauri:dev
 ```
 
-### Build & checks
+### Run frontend only (web preview)
 
 ```bash
-npm run typecheck
+npm run dev
+```
+
+> Note: Tauri-native features (SQLite persistence, updater, native dialogs/plugins) are intended for the desktop app runtime.
+
+---
+
+## Development Scripts
+
+| Command | Description |
+|---|---|
+| `npm run dev` | Start Vite dev server |
+| `npm run build` | Typecheck and build frontend |
+| `npm run preview` | Preview frontend production build |
+| `npm run typecheck` | Run TypeScript project typecheck (`tsc -b --pretty`) |
+| `npm run build:bump` | Increment internal build number in `package.json` |
+| `npm run tauri` | Run Tauri CLI |
+| `npm run tauri:dev` | Run desktop app in development |
+| `npm run tauri:build` | Build desktop app bundle |
+
+---
+
+## Build & Release
+
+### Local desktop build
+
+```bash
 npm run build
 npm run tauri:build
 ```
 
-Build outputs go to `src-tauri/target/release/bundle/`.
+### Versioning
 
-### Useful scripts
+Rasoi uses:
+
+- **App version** (`version`): semantic app release version (e.g., `1.0.0`) in `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml`.
+- **Build number** (`build`): internal build identifier in `package.json`, formatted as `<yymmdd>.<increment>`.
+
+Bump the build number:
 
 ```bash
-npm run dev          # Vite dev server
-npm run typecheck    # TypeScript checks
-npm run build        # Frontend build
-npm run build:bump   # Bump internal build number (yymmdd.increment)
-npm run tauri:dev    # Desktop dev app
-npm run tauri:build  # Desktop production build
+npm run build:bump
 ```
 
-### Project structure
+### Release workflow
 
-- `src/pages/` — route-level screens
-- `src/components/` — UI components by domain/common
-- `src/services/` — data access, SQLite, exports
-- `src/config/` — centralized app/recipe config
-- `src/utils/` — pure helpers
-- `src/theme/` — theming and design tokens
-- `src/i18n/` — localization
-- `src-tauri/` — Tauri/Rust desktop shell and plugins
+- GitHub Actions workflow: `.github/workflows/build-release.yml`
+- The workflow builds desktop artifacts and supports updater metadata/signing when configured.
+- For updater releases, configure Tauri signing/public key and required repository secrets/endpoints as documented in Tauri updater docs.
 
-### Contributing
+### Release checklist (manual)
 
-1. Create a branch for your change.
-2. Make focused updates and keep UX/text clear.
-3. Run `npm run typecheck` (and relevant builds) before opening a PR.
-4. Open a pull request describing what changed and why.
+1. Update version/build and release notes.
+2. Run `npm run typecheck` and `npm run build`.
+3. Verify desktop app behavior (recipes, Cook Mode, export, settings, updates).
+4. Create/push release branch or tag as per your release process.
+5. Publish GitHub release artifacts.
 
 ---
 
 ## Data & Privacy
 
-- Rasoi is **local-first**. Your recipes are stored locally on your device.
-- No cloud account is required for normal use.
-- Export/share features only run when you explicitly use them.
+- **Local-first**: Rasoi stores recipe data locally on your device.
+- **SQLite database**: desktop app data is stored in the app data directory as `rasoi-notes.db`.
+- **No account required**: Rasoi does not require a cloud account for core recipe management.
+- **Exports**: PDF export is user-initiated; files are saved where you choose.
+
+> If you previously used an older Leaf Notes build, data does not auto-migrate because the app identifier/database name changed to Rasoi.
+
+---
+
+## Project Structure
+
+```text
+Rasoi/
+├── public/                  # Static assets/icons
+├── scripts/                 # Build/release helper scripts
+├── src/                     # React frontend
+│   ├── components/          # Reusable UI components
+│   ├── config/              # App/recipe configuration
+│   ├── context/             # React contexts (settings, etc.)
+│   ├── i18n/                # Internationalization messages/provider
+│   ├── pages/               # Route pages (recipes, settings, Cook Mode)
+│   ├── services/            # Data/services (recipes, export, settings, updates)
+│   ├── theme/               # Theme/provider/AntD theme config
+│   ├── types/               # TypeScript types
+│   └── utils/               # Shared utilities
+├── src-tauri/               # Tauri/Rust desktop backend & config
+├── AGENTS.md                # Engineering/product conventions
+├── README.md
+└── RELEASE-NOTES.md
+```
+
+---
+
+## Contributing / Development Guidelines
+
+Please read [`AGENTS.md`](./AGENTS.md) before making changes. Key expectations include:
+
+- Keep changes **DRY**, remove dead code, and prefer clear naming.
+- **No hardcoded user-facing strings** — use i18n keys.
+- **No hardcoded colors** where theme tokens/utilities apply.
+- Keep UI responsive, accessible, and consistent with existing patterns.
+- Use TypeScript strict practices and avoid `any` unless justified.
+- Run checks before submitting:
+
+```bash
+npm run typecheck
+npm run build
+```
+
+---
+
+## License
+
+This project’s license is not currently specified in the repository. Add a `LICENSE` file if you intend to distribute it publicly.

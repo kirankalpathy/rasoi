@@ -2,14 +2,17 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { save } from '@tauri-apps/plugin-dialog';
 import { writeFile } from '@tauri-apps/plugin-fs';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createElement, type ComponentType } from 'react';
 import type { Recipe } from '../types/recipe';
 import { Course, DietaryCategory } from '../types/recipe';
-import { COURSE_OPTIONS, CUSTOM_CUISINE_COLOR, DEFAULT_CUISINE_OPTIONS, DIETARY_CATEGORY_OPTIONS, MEASURE_OPTIONS, SKILL_LEVEL_OPTIONS } from '../config/recipeConfig';
+import { COURSE_OPTIONS, CUSTOM_CUISINE_COLOR, CUSTOM_CUISINE_ICON, DEFAULT_CUISINE_OPTIONS, DIETARY_CATEGORY_OPTIONS, MEASURE_OPTIONS, SKILL_LEVEL_OPTIONS } from '../config/recipeConfig';
 import { formatDurationMinutes } from '../utils/time';
 import { drawRoundedRect, registerInterFont, sanitizeFileNamePart, type Rgb } from './pdfExportUtils';
 import { dietaryCategoryToFoodLabel, type FoodLabelState } from '../components/common/FoodLabelIndicator';
 
-type TagInfo = { text: string; bg: Rgb; border: Rgb; textColor: Rgb; icon?: string };
+type TagIcon = ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
+type TagInfo = { text: string; bg: Rgb; border: Rgb; textColor: Rgb; icon?: TagIcon; iconColor?: string };
 
 const ANTD_PRESET_RGB: Record<string, Rgb> = {
   green: [82, 196, 26],
@@ -42,6 +45,10 @@ function hexToRgb(hex: string): Rgb {
   const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex.trim());
   if (!m) return [58, 125, 82];
   return [parseInt(m[1]!, 16), parseInt(m[2]!, 16), parseInt(m[3]!, 16)];
+}
+
+function rgbToHex([r, g, b]: Rgb): string {
+  return '#' + [r, g, b].map((v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('');
 }
 
 function tint(color: string, bgAlpha = 0.14): { bg: Rgb; border: Rgb; textColor: Rgb } {
@@ -190,45 +197,44 @@ function drawFoodLabel(doc: jsPDF, state: FoodLabelState, x: number, y: number, 
   }
 }
 
-function drawTagIcon(doc: jsPDF, icon: string | undefined, x: number, cy: number, color: Rgb) {
-  const r = 3.2;
-  doc.setFillColor(...color);
-  doc.setDrawColor(...color);
-  doc.setLineWidth(0.8);
-  switch (icon) {
-    case 'foliage':
-      doc.ellipse(x, cy, r * 0.7, r, 'F');
-      break;
-    case 'salad':
-    case 'soup':
-      doc.circle(x, cy, r * 0.75, 'F');
-      break;
-    case 'egg':
-      doc.ellipse(x, cy, r * 0.7, r * 0.9, 'F');
-      break;
-    case 'drumstick':
-      doc.circle(x - 0.5, cy - 0.5, r * 0.55, 'F');
-      doc.rect(x + 0.2, cy - 0.2, r * 0.9, r * 0.45, 'F');
-      break;
-    case 'sparkles':
-    case 'sun':
-    case 'flame':
-    case 'zap':
-      doc.triangle(x, cy - r, x + r * 0.8, cy + r * 0.7, x - r * 0.8, cy + r * 0.7, 'F');
-      break;
-    case 'circle':
-      doc.circle(x, cy, r * 0.7, 'S');
-      break;
-    case 'cuisine':
-      doc.circle(x, cy, r * 0.75, 'F');
-      break;
-    default:
-      doc.circle(x, cy, r * 0.55, 'F');
-      break;
-  }
+const tagIconCache = new Map<string, Promise<string | null>>();
+
+async function renderTagIconDataUrl(icon: TagIcon, color: string): Promise<string | null> {
+  const key = `${(icon as any).displayName ?? icon.name ?? 'icon'}:${color}`;
+  const cached = tagIconCache.get(key);
+  if (cached) return cached;
+  const p = (async () => {
+    try {
+      const svg = renderToStaticMarkup(createElement(icon, { size: 24, color, strokeWidth: 2 }));
+      const svgBlob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(svgBlob);
+      try {
+        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const image = new Image();
+          image.onload = () => resolve(image);
+          image.onerror = () => reject(new Error('icon load failed'));
+          image.src = url;
+        });
+        const canvas = document.createElement('canvas');
+        canvas.width = 24;
+        canvas.height = 24;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+        ctx.clearRect(0, 0, 24, 24);
+        ctx.drawImage(img, 0, 0, 24, 24);
+        return canvas.toDataURL('image/png');
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    } catch {
+      return null;
+    }
+  })();
+  tagIconCache.set(key, p);
+  return p;
 }
 
-function drawTag(doc: jsPDF, font: string, tag: TagInfo, x: number, yTop: number): number {
+function drawTag(doc: jsPDF, font: string, tag: TagInfo, x: number, yTop: number, iconDataUrl?: string | null): number {
   doc.setFont(font, 'normal');
   doc.setFontSize(7.5);
   const padX = 7;
@@ -237,8 +243,12 @@ function drawTag(doc: jsPDF, font: string, tag: TagInfo, x: number, yTop: number
   const textW = doc.getTextWidth(tag.text);
   const w = padX + iconSpace + textW + padX;
   drawRoundedRect(doc, x, yTop, w, h, 9, tag.bg, tag.border);
-  if (tag.icon) {
-    drawTagIcon(doc, tag.icon, x + padX + 3, yTop + h / 2, tag.textColor);
+  if (iconDataUrl) {
+    try {
+      doc.addImage(iconDataUrl, 'PNG', x + padX - 1, yTop + 3, 12, 12, undefined, 'FAST');
+    } catch {
+      // ignore icon draw errors
+    }
   }
   doc.setTextColor(...tag.textColor);
   doc.text(tag.text, x + padX + iconSpace, yTop + 12);
@@ -274,37 +284,18 @@ async function rasterizeImageDataUrl(dataUrl: string): Promise<{ dataUrl: string
   }
 }
 
-function iconKeyForDiet(value: DietaryCategory): string {
-  switch (value) {
-    case DietaryCategory.Vegan: return 'foliage';
-    case DietaryCategory.Vegetarian: return 'salad';
-    case DietaryCategory.Eggetarian: return 'egg';
-    case DietaryCategory.NonVegetarian: return 'drumstick';
-    case DietaryCategory.Jain: return 'sparkles';
-    case DietaryCategory.Sattvic: return 'sun';
-    default: return 'circle';
-  }
-}
-
-function iconKeyForCourse(value: Course): string {
-  switch (value) {
-    case Course.SoupSalad: return 'soup';
-    case Course.MainCourse: return 'flame';
-    default: return 'circle';
-  }
-}
 
 export async function exportRecipePdf(recipe: Recipe): Promise<boolean> {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
   const font = await registerInterFont(doc);
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const marginX = 36;
-  const marginTop = 36;
-  const marginBottom = 36;
+  const marginX = 40;
+  const marginTop = 40;
+  const marginBottom = 40;
   const contentW = pageWidth - marginX * 2;
 
-  let y = marginTop;
+  let y = marginTop + 8;
 
   const drawPageBackground = () => {
     doc.setFillColor(255, 255, 255);
@@ -344,34 +335,38 @@ export async function exportRecipePdf(recipe: Recipe): Promise<boolean> {
   const diet = DIETARY_CATEGORY_OPTIONS.find((d) => d.value === recipe.dietaryCategory);
   if (diet && diet.value !== DietaryCategory.Other) {
     const c = tint(diet.color);
-    tags.push({ text: diet.label, icon: iconKeyForDiet(diet.value), ...c });
+    tags.push({ text: diet.label, icon: diet.icon, ...c });
   }
   const course = COURSE_OPTIONS.find((c) => c.value === recipe.course);
   if (course && course.value !== Course.Other) {
     const c = tint(course.color);
-    tags.push({ text: course.label, icon: iconKeyForCourse(course.value), ...c });
+    tags.push({ text: course.label, icon: course.icon, ...c });
   }
   if (recipe.cuisine) {
     const cuisineMeta = DEFAULT_CUISINE_OPTIONS.find((d) => d.name.toLowerCase() === recipe.cuisine.toLowerCase());
     const c = tint(cuisineMeta?.color ?? CUSTOM_CUISINE_COLOR);
-    tags.push({ text: recipe.cuisine, icon: 'cuisine', ...c });
+    tags.push({ text: recipe.cuisine, icon: cuisineMeta?.icon ?? CUSTOM_CUISINE_ICON, ...c });
   }
   const skill = SKILL_LEVEL_OPTIONS.find((s) => s.value === recipe.skillLevel);
   if (skill) {
     const c = tint(skill.color);
-    tags.push({ text: skill.label, icon: skill.value === 'expert' ? 'sparkles' : 'circle', ...c });
+    tags.push({ text: skill.label, icon: skill.icon, ...c });
   }
 
   if (tags.length > 0) {
+    const tagIconUrls = await Promise.all(
+      tags.map((tag) => (tag.icon ? renderTagIconDataUrl(tag.icon, rgbToHex(tag.textColor)) : Promise.resolve(null))),
+    );
     ensureSpace(24);
     let tx = marginX;
     let ty = y;
-    for (const tag of tags) {
+    for (let i = 0; i < tags.length; i++) {
+      const tag = tags[i]!;
       doc.setFont(font, 'normal');
       doc.setFontSize(7.5);
       const estW = 14 + (tag.icon ? 12 : 0) + doc.getTextWidth(tag.text) + 14;
       if (tx !== marginX && tx + estW > marginX + contentW) { tx = marginX; ty += 22; ensureSpace(24); }
-      const w = drawTag(doc, font, tag, tx, ty);
+      const w = drawTag(doc, font, tag, tx, ty, tagIconUrls[i]);
       tx += w + 6;
     }
     y = ty + 30;
@@ -401,7 +396,8 @@ export async function exportRecipePdf(recipe: Recipe): Promise<boolean> {
   }
   y += 18;
 
-  // Image
+  // Image + Ingredients side-by-side (like display page)
+  let imageData: { dataUrl: string; format: 'PNG' | 'JPEG' | 'WEBP'; w: number; h: number } | null = null;
   if (recipe.imageDataUrl) {
     try {
       let dataUrl = recipe.imageDataUrl;
@@ -412,117 +408,173 @@ export async function exportRecipePdf(recipe: Recipe): Promise<boolean> {
       }
       if (format) {
         const imgProps = doc.getImageProperties(dataUrl);
-        const maxW = contentW;
-        const maxH = 260;
-        const ratio = imgProps.width / imgProps.height;
-        let w = maxW;
-        let h = w / ratio;
-        if (h > maxH) { h = maxH; w = h * ratio; }
-        ensureSpace(h + 14);
-        const x = marginX + (contentW - w) / 2;
-        doc.addImage(dataUrl, format, x, y, w, h, undefined, 'FAST');
-        y += h + 16;
+        imageData = { dataUrl, format, w: imgProps.width, h: imgProps.height };
       }
-    } catch {
-      // ignore image errors
-    }
+    } catch { /* ignore */ }
   }
 
-  // Ingredients card
-  ensureSpace(60);
-  const ingCardTop = y;
+  const gap = 14;
+  const imgColW = imageData ? 210 : 0;
+  const ingColW = imageData ? contentW - imgColW - gap : contentW;
+  const ingX = marginX;
+  const imgX = marginX + ingColW + gap;
+
+  ensureSpace(80);
+  const sectionTop = y;
   const cardPadX = 14;
-  const innerW = contentW - cardPadX * 2;
+  const ingInnerW = ingColW - cardPadX * 2;
+
+  // Ingredients card
   doc.setFont(font, 'bold');
   doc.setFontSize(10.5);
   doc.setTextColor(28, 42, 33);
-  doc.text(`Ingredients (${recipe.ingredients.length})`, marginX + cardPadX, y + 18);
-  y += 30;
+  doc.text(`Ingredients (${recipe.ingredients.length})`, ingX + cardPadX, y + 18);
+  let ingY = y + 30;
+
   if (recipe.ingredients.length === 0) {
     doc.setFont(font, 'normal');
     doc.setFontSize(9.5);
     doc.setTextColor(110, 120, 110);
-    doc.text('No ingredients added yet.', marginX + cardPadX, y);
-    const cardH = y - ingCardTop + 24;
-    drawRoundedRect(doc, marginX, ingCardTop, contentW, cardH, 10, [255, 255, 255], [226, 232, 226]);
-    doc.setFont(font, 'bold'); doc.setFontSize(10.5); doc.setTextColor(28, 42, 33);
-    doc.text(`Ingredients (${recipe.ingredients.length})`, marginX + cardPadX, ingCardTop + 18);
-    doc.setFont(font, 'normal'); doc.setFontSize(9.5); doc.setTextColor(110, 120, 110);
-    doc.text('No ingredients added yet.', marginX + cardPadX, ingCardTop + 30);
-    y = ingCardTop + cardH + 14;
+    doc.text('No ingredients added yet.', ingX + cardPadX, ingY);
+    ingY += 14;
   } else {
     const body = recipe.ingredients.map((row, idx) => {
       const measureLabel = MEASURE_OPTIONS.find((m) => m.value === row.measure)?.label ?? row.measure ?? '';
       const qty = row.quantity === null || row.quantity === undefined ? '' : Number.isInteger(row.quantity) ? String(row.quantity) : String(row.quantity);
-      return [String(idx + 1), row.ingredient || '—', qty || '—', measureLabel || '—', row.comments || '—', row.isMainIngredient ? 'Yes' : '—'];
+      const qtyText = [qty, measureLabel].filter(Boolean).join(' ');
+      const name = row.ingredient || '—';
+      const comment = row.comments ? `\n${row.comments}` : '';
+      return [String(idx + 1), `${name}${comment}`, qtyText || '—', row.isMainIngredient ? '●' : '—'];
     });
-    const tableStartY = y;
     autoTable(doc, {
-      startY: tableStartY,
-      margin: { left: marginX + cardPadX, right: marginX + cardPadX, top: marginTop, bottom: marginBottom + 12 },
-      tableWidth: innerW,
-      head: [['#', 'INGREDIENT', 'QTY', 'MEASURE', 'COMMENTS', 'MAIN']],
+      startY: ingY,
+      margin: { left: ingX + cardPadX, right: pageWidth - (ingX + ingColW - cardPadX), top: marginTop, bottom: marginBottom + 12 },
+      tableWidth: ingInnerW,
+      head: [['#', 'INGREDIENT', 'QTY', 'MAIN?']],
       body,
       theme: 'plain',
       styles: {
         font,
-        fontSize: 8.5,
-        cellPadding: { top: 7, right: 4, bottom: 7, left: 0 },
+        fontSize: 8,
+        cellPadding: { top: 5, right: 3, bottom: 5, left: 0 },
         textColor: [28, 42, 33],
         lineColor: [232, 236, 232],
         lineWidth: 0,
-        valign: 'middle',
+        valign: 'top',
       },
       headStyles: {
         fillColor: [255, 255, 255],
         textColor: [120, 130, 120],
         fontStyle: 'bold',
-        fontSize: 6.8,
-        cellPadding: { top: 6, right: 4, bottom: 8, left: 0 },
+        fontSize: 6.5,
+        cellPadding: { top: 4, right: 3, bottom: 6, left: 0 },
       },
       bodyStyles: { fillColor: [255, 255, 255] },
-      alternateRowStyles: { fillColor: [255, 255, 255] },
+      alternateRowStyles: { fillColor: [247, 248, 250] },
       columnStyles: {
-        0: { cellWidth: 28, halign: 'left', textColor: [120, 130, 120] },
-        1: { cellWidth: 125, fontStyle: 'normal' },
-        2: { cellWidth: 40, halign: 'left' },
-        3: { cellWidth: 58 },
-        4: { cellWidth: 'auto', textColor: [90, 100, 90] },
-        5: { cellWidth: 36, halign: 'left' },
+        0: { cellWidth: 22, textColor: [120, 130, 120] },
+        1: { cellWidth: 'auto' },
+        2: { cellWidth: 70, textColor: [80, 90, 80] },
+        3: { cellWidth: 34, halign: 'center' },
+      },
+      didParseCell: (data) => {
+        if (data.section === 'body' && data.column.index === 1) {
+          const raw = String(data.cell.raw ?? '');
+          if (raw.includes('\n')) {
+            const bg = data.row.index % 2 === 1 ? [247, 248, 250] : [255, 255, 255];
+            data.cell.styles.textColor = bg as [number, number, number];
+            data.cell.styles.minCellHeight = 30;
+          }
+        }
+        if (data.section === 'body' && data.column.index === 3) {
+          const bg = data.row.index % 2 === 1 ? [247, 248, 250] : [255, 255, 255];
+          data.cell.styles.textColor = bg as [number, number, number];
+        }
       },
       didDrawPage: (data) => { if (data.pageNumber > 1) drawPageBackground(); },
       didDrawCell: (data) => {
         const { cell, doc: d, section } = data;
+        const fill = cell.styles.fillColor;
+        const bg: Rgb = Array.isArray(fill) && fill.length >= 3 ? [Number(fill[0]), Number(fill[1]), Number(fill[2])] : [255, 255, 255];
         d.setDrawColor(232, 236, 232);
         d.setLineWidth(section === 'head' ? 0.7 : 0.5);
         d.line(cell.x, cell.y + cell.height, cell.x + cell.width, cell.y + cell.height);
+        if (section === 'body' && data.column.index === 1) {
+          const raw = String(cell.raw ?? '');
+          const parts = raw.split('\n');
+          if (parts.length > 1) {
+            const name = parts[0] ?? '';
+            const comment = parts.slice(1).join(' ');
+            d.setFillColor(...bg);
+            d.rect(cell.x, cell.y, cell.width, cell.height, 'F');
+            d.setDrawColor(232, 236, 232);
+            d.setLineWidth(0.5);
+            d.line(cell.x, cell.y + cell.height, cell.x + cell.width, cell.y + cell.height);
+            d.setFont(font, 'normal');
+            d.setFontSize(8);
+            d.setTextColor(28, 42, 33);
+            d.text(name, cell.x + cell.padding('left'), cell.y + cell.padding('top') + 8);
+            d.setFontSize(6.8);
+            d.setTextColor(120, 130, 120);
+            d.text(comment, cell.x + cell.padding('left'), cell.y + cell.padding('top') + 17);
+          }
+        }
+        if (section === 'body' && data.column.index === 3) {
+          const raw = String(cell.raw ?? '');
+          d.setFillColor(...bg);
+          d.rect(cell.x, cell.y, cell.width, cell.height, 'F');
+          d.setDrawColor(232, 236, 232);
+          d.setLineWidth(0.5);
+          d.line(cell.x, cell.y + cell.height, cell.x + cell.width, cell.y + cell.height);
+          const cx = cell.x + cell.width / 2;
+          const cy = cell.y + cell.height / 2 - 1;
+          if (raw === '●') {
+            d.setFillColor(16, 185, 129);
+            d.circle(cx, cy, 3.2, 'F');
+            d.setDrawColor(255, 255, 255);
+            d.setLineWidth(0.9);
+            d.line(cx - 1.6, cy, cx - 0.4, cy + 1.2);
+            d.line(cx - 0.4, cy + 1.2, cx + 1.8, cy - 1.2);
+          } else {
+            d.setFont(font, 'normal');
+            d.setFontSize(8);
+            d.setTextColor(120, 130, 120);
+            d.text('-', cx, cell.y + cell.padding('top') + 8, { align: 'center' });
+          }
+        }
       },
     });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const tableInfo = (doc as any).lastAutoTable;
-    if (tableInfo) {
-      const startPage = tableInfo.startPageNumber ?? 1;
-      const endPage = tableInfo.pageNumber ?? doc.getNumberOfPages();
-      for (let p = startPage; p <= endPage; p++) {
-        doc.setPage(p);
-        const topY = p === startPage ? ingCardTop : marginTop - 2;
-        const bottomY = p === endPage ? (tableInfo.finalY + 12) : (pageHeight - marginBottom - 8);
-        // redraw title on start page on top of border
-        doc.setFillColor(255, 255, 255);
-        doc.setDrawColor(226, 232, 226);
-        doc.setLineWidth(0.8);
-        doc.roundedRect(marginX, topY, contentW, bottomY - topY, 10, 10, 'S');
-        if (p === startPage) {
-          doc.setFont(font, 'bold'); doc.setFontSize(10.5); doc.setTextColor(28, 42, 33);
-          doc.text(`Ingredients (${recipe.ingredients.length})`, marginX + cardPadX, ingCardTop + 18);
-        }
-      }
-      doc.setPage(endPage);
-      y = tableInfo.finalY + 26;
-    } else {
-      y += 18;
-    }
+    ingY = tableInfo ? tableInfo.finalY + 10 : ingY + 18;
   }
+
+  // Draw image on right
+  let imgBottom = sectionTop;
+  if (imageData) {
+    const maxW = imgColW;
+    const maxH = Math.max(220, ingY - sectionTop - 10);
+    const ratio = imageData.w / imageData.h;
+    let w = maxW;
+    let h = w / ratio;
+    if (h > maxH) { h = maxH; w = h * ratio; }
+    const ix = imgX + (imgColW - w) / 2;
+    try {
+      doc.addImage(imageData.dataUrl, imageData.format, ix, sectionTop, w, h, undefined, 'FAST');
+      imgBottom = sectionTop + h;
+    } catch { imgBottom = sectionTop; }
+  }
+
+  // Draw ingredient card border (only on first page of table)
+  const ingCardBottom = Math.max(ingY + 4, imgBottom);
+  doc.setDrawColor(226, 232, 226);
+  doc.setLineWidth(0.8);
+  doc.roundedRect(ingX, sectionTop, ingColW, ingCardBottom - sectionTop, 10, 10, 'S');
+  // redraw title
+  doc.setFont(font, 'bold'); doc.setFontSize(10.5); doc.setTextColor(28, 42, 33);
+  doc.text(`Ingredients (${recipe.ingredients.length})`, ingX + cardPadX, sectionTop + 18);
+
+  y = ingCardBottom + 14;
 
   // Method card
   ensureSpace(60);
@@ -548,26 +600,38 @@ export async function exportRecipePdf(recipe: Recipe): Promise<boolean> {
       else { subNum += 1; }
       const displayNum = step.level === 0 ? String(stepNum) : `${stepNum}.${subNum}`;
       const isSub = step.level === 1;
-      const indent = isSub ? 22 : 0;
-      const badgeW = isSub ? 20 : 22;
-      const badgeH = isSub ? 20 : 22;
+      const indent = isSub ? 18 : 0;
+      const prefix = `${displayNum}. `;
       const text = (step.instruction || '').trim() || '—';
-      const textX = marginX + mPadX + indent + badgeW + 10;
-      const textW = contentW - mPadX * 2 - indent - badgeW - 10;
+      const textX = marginX + mPadX + indent;
+      const textW = contentW - mPadX * 2 - indent;
       const lineH = 13;
-      const textH = layoutMarkdownLines(doc, font, text, textW, 9.5, lineH);
-      const blockH = Math.max(badgeH, textH) + 6;
+      doc.setFont(font, 'bold');
+      doc.setFontSize(9.5);
+      const prefixW = doc.getTextWidth(prefix);
+      const bodyW = textW - prefixW;
+      const textH = layoutMarkdownLines(doc, font, text, bodyW, 9.5, lineH);
+      const blockH = Math.max(14, textH) + 4;
       ensureSpace(blockH + 4);
 
-      const bx = marginX + mPadX + indent;
-      const by = y;
-      drawRoundedRect(doc, bx, by, badgeW, badgeH, badgeH / 2, [232, 243, 235], [232, 243, 235]);
-      doc.setFont(font, 'bold');
-      doc.setFontSize(isSub ? 7 : 7.5);
-      doc.setTextColor(58, 125, 82);
-      doc.text(displayNum, bx + badgeW / 2, by + (isSub ? 13 : 14), { align: 'center' });
+      if (isSub) {
+        // draw substep arrow
+        doc.setDrawColor(120, 130, 120);
+        doc.setLineWidth(0.8);
+        const ax = textX - 10;
+        const ay = y + 8;
+        doc.line(ax, ay - 3, ax, ay + 1);
+        doc.line(ax, ay + 1, ax + 4, ay + 1);
+        doc.line(ax + 2.5, ay - 0.5, ax + 4, ay + 1);
+        doc.line(ax + 2.5, ay + 2.5, ax + 4, ay + 1);
+      }
 
-      drawMarkdownText(doc, font, text, textX, y + 12, textW, 9.5, [28, 42, 33], lineH);
+      doc.setFont(font, 'bold');
+      doc.setFontSize(9.5);
+      doc.setTextColor(58, 125, 82);
+      doc.text(prefix, textX, y + 11);
+
+      drawMarkdownText(doc, font, text, textX + prefixW, y + 11, bodyW, 9.5, [28, 42, 33], lineH);
       y += blockH + 4;
     }
   }
