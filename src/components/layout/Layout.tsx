@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import UniversalSearch from '../common/UniversalSearch';
 import { Button, Tooltip } from 'antd';
-import { ArrowLeft, Menu, Moon, PanelLeft, PanelLeftClose, Sun, X } from 'lucide-react';
+import { AArrowDown, AArrowUp, ArrowLeft, Menu, Moon, PanelLeft, PanelLeftClose, Sun, X } from 'lucide-react';
 import { isTauri } from '@tauri-apps/api/core';
 import { useI18n } from '../../i18n';
 import { cn } from '../../utils/cn';
@@ -147,6 +147,38 @@ export default function Layout() {
       </div>
 
       <div className="flex min-w-0 items-center justify-end gap-1">
+        <Tooltip title="Decrease font size">
+          <Button
+            type="text"
+            size="small"
+            aria-label="Decrease font size"
+            icon={<AArrowDown size={16} />}
+            disabled={(settings.fontSize ?? 'medium') === 'small'}
+            onClick={() => {
+              const order = ['small', 'medium', 'large'] as const;
+              const current = settings.fontSize ?? 'medium';
+              const idx = order.indexOf(current);
+              if (idx > 0) void updateSettings({ fontSize: order[idx - 1]! });
+            }}
+            className="!h-7 !w-7 !min-w-0 shrink-0"
+          />
+        </Tooltip>
+        <Tooltip title="Increase font size">
+          <Button
+            type="text"
+            size="small"
+            aria-label="Increase font size"
+            icon={<AArrowUp size={16} />}
+            disabled={(settings.fontSize ?? 'medium') === 'large'}
+            onClick={() => {
+              const order = ['small', 'medium', 'large'] as const;
+              const current = settings.fontSize ?? 'medium';
+              const idx = order.indexOf(current);
+              if (idx < order.length - 1) void updateSettings({ fontSize: order[idx + 1]! });
+            }}
+            className="!h-7 !w-7 !min-w-0 shrink-0"
+          />
+        </Tooltip>
         <Button
           type="text"
           size="small"

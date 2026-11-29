@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Copy, Minus, Square, X } from 'lucide-react';
 import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { COOK_MODE_EVENT, COOK_MODE_HTML_CLASS } from '../../utils/cookMode';
 
 const TITLEBAR_HEIGHT = 36;
 export const RASOI_TITLEBAR_HEIGHT = TITLEBAR_HEIGHT;
@@ -47,7 +48,26 @@ export default function TitleBar() {
   const [headerBarPosition, setHeaderBarPosition] = useState<'integrated' | 'standalone'>(readHeaderBarPosition);
   const [customTitleBar, setCustomTitleBar] = useState(readCustomTitleBarEnabled);
   const [isMaximized, setIsMaximized] = useState(false);
+  const [cookMode, setCookMode] = useState(() => document.documentElement.classList.contains(COOK_MODE_HTML_CLASS));
   const mac = isMacPlatform();
+
+  useEffect(() => {
+    const sync = () => {
+      const isCookRoute = /^#\/recipes\/[^/]+\/cook\/?$/.test(window.location.hash);
+      if (!isCookRoute && document.documentElement.classList.contains(COOK_MODE_HTML_CLASS)) {
+        document.documentElement.classList.remove(COOK_MODE_HTML_CLASS);
+      }
+      const next = document.documentElement.classList.contains(COOK_MODE_HTML_CLASS);
+      setCookMode((prev) => (prev === next ? prev : next));
+    };
+    sync();
+    window.addEventListener('hashchange', sync);
+    window.addEventListener(COOK_MODE_EVENT, sync as EventListener);
+    return () => {
+      window.removeEventListener('hashchange', sync);
+      window.removeEventListener(COOK_MODE_EVENT, sync as EventListener);
+    };
+  }, []);
 
   useEffect(() => {
     const sync = () => setHeaderBarPosition(readHeaderBarPosition());
@@ -109,7 +129,7 @@ export default function TitleBar() {
   useEffect(() => {
     if (!tauri) return;
     const root = document.documentElement;
-    if (customTitleBar) {
+    if (customTitleBar && !cookMode) {
       root.style.setProperty('--rasoi-titlebar-height', `${TITLEBAR_HEIGHT}px`);
       root.classList.add('has-rasoi-titlebar');
     } else {
@@ -120,7 +140,7 @@ export default function TitleBar() {
       root.style.removeProperty('--rasoi-titlebar-height');
       root.classList.remove('has-rasoi-titlebar');
     };
-  }, [tauri, customTitleBar]);
+  }, [tauri, customTitleBar, cookMode]);
 
   useEffect(() => {
     if (!tauri) return;
@@ -129,7 +149,7 @@ export default function TitleBar() {
     });
   }, [tauri]);
 
-  if (!tauri || !customTitleBar) return null;
+  if (!tauri || !customTitleBar || cookMode) return null;
 
   const showIntegratedSlot = headerBarPosition === 'integrated';
   const appWindow = getCurrentWindow();

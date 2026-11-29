@@ -1,14 +1,23 @@
 import { theme } from 'antd';
 import type { ThemeConfig } from 'antd';
-import type { Theme } from '../types';
+import type { FontSize, Theme } from '../types';
 import { alpha, palette } from './palette';
 
 const FONT_SANS = '"Inter Variable", Inter, system-ui, sans-serif';
 const FONT_MONO = FONT_SANS;
 
-export function createRasoiTheme(mode: Theme): ThemeConfig {
+const FONT_SIZE_VALUES: Record<FontSize, number> = {
+  small: 14,
+  medium: 15,
+  large: 16,
+};
+
+export function createRasoiTheme(mode: Theme, fontSize: FontSize = 'medium', boldText = true): ThemeConfig {
   const isDark = mode === 'dark';
   const semantic = isDark ? palette.semanticDark : palette.semanticLight;
+  const baseFontSize = FONT_SIZE_VALUES[fontSize] ?? 15;
+  const strongWeight = boldText ? 700 : 600;
+  const buttonWeight = boldText ? 600 : 500;
 
   return {
     algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
@@ -37,8 +46,8 @@ export function createRasoiTheme(mode: Theme): ThemeConfig {
       colorFillSecondary: isDark ? alpha(palette.paper, 0.06) : alpha(palette.ink, 0.05),
       fontFamily: FONT_SANS,
       fontFamilyCode: FONT_MONO,
-      fontWeightStrong: 700,
-      fontSize: 15,
+      fontWeightStrong: strongWeight,
+      fontSize: baseFontSize,
       borderRadius: 10,
       borderRadiusLG: 14,
       borderRadiusSM: 7,
@@ -51,7 +60,7 @@ export function createRasoiTheme(mode: Theme): ThemeConfig {
     },
     components: {
       Button: {
-        fontWeight: 600,
+        fontWeight: buttonWeight,
         defaultShadow: 'none',
         primaryShadow: 'none',
         dangerShadow: 'none',

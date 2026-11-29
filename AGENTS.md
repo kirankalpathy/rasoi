@@ -115,3 +115,13 @@ This document summarizes the engineering and product conventions for **Rasoi**. 
 - **Release notes format**: non-technical and end-user friendly. Update `RELEASE-NOTES.md` before completing the task. Check current app version in `package.json` before updating; do not create a new version section unless version was actually bumped.
 - **Internal build number**: top-level `build` in `package.json` uses `<yymmdd>.<increment>`. Before committing/publishing another build with same app version, increment build number and include updated `package.json`.
 - The current build number is shown in **Settings → About** after the version.
+
+
+## 11. Cook Mode and immersive routes
+
+- **Route isolation**: Fullscreen/immersive experiences (like Cook Mode) should render outside the main app layout so shell chrome does not interfere.
+- **TitleBar hiding**: Use the `rasoi-cook-mode` class on `document.documentElement` and dispatch a `rasoi:cookmode` window event when entering/leaving. TitleBar should listen to `hashchange` and `rasoi:cookmode`, not a broad MutationObserver on all HTML class changes.
+- **Wake lock**: Use the Screen Wake Lock API (`navigator.wakeLock.request('screen')`) behind a user toggle, handle unsupported/denied cases gracefully, and re-acquire on visibility change when enabled.
+- **Timers/state**: Keep cook timers in component state derived from timestamps (`startedAt`/`endedAt`) and update via interval; freeze on completion and reset on restart.
+- **i18n and accessibility**: All user-facing Cook Mode text must use i18n keys. Icon-only controls must have `title` and `aria-label`.
+- **Styling**: Prefer shared theme tokens/Tailwind utilities; scoped visual effects in immersive mode should be contained and avoid global side effects.
