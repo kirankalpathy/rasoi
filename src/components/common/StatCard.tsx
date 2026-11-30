@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { cn } from '../../utils/cn';
 
-type StatCardTint = 'primary' | 'sky' | 'amber' | 'emerald' | 'violet' | 'orange';
+type StatCardTint = 'primary' | 'sky' | 'amber' | 'emerald' | 'violet' | 'orange' | 'red';
 
 const TINTS: Record<StatCardTint, { card: string; icon: string; value: string; label: string }> = {
   primary: {
@@ -40,6 +40,12 @@ const TINTS: Record<StatCardTint, { card: string; icon: string; value: string; l
     value: 'text-orange-950 dark:text-orange-50',
     label: 'text-orange-900/85 dark:text-orange-100/85',
   },
+  red: {
+    card: 'border-red-500/15 bg-red-500/[0.07] dark:border-red-400/15 dark:bg-red-400/[0.08]',
+    icon: 'bg-red-500/15 text-red-600 dark:text-red-300',
+    value: 'text-red-950 dark:text-red-50',
+    label: 'text-red-900/85 dark:text-red-100/85',
+  },
 };
 
 interface StatCardProps {
@@ -48,21 +54,27 @@ interface StatCardProps {
   value: ReactNode;
   tint?: StatCardTint;
   align?: 'left' | 'right';
+  onClick?: () => void;
   className?: string;
   valueClassName?: string;
 }
 
-export default function StatCard({ icon, label, value, tint = 'primary', align = 'left', className, valueClassName }: StatCardProps) {
+export default function StatCard({ icon, label, value, tint = 'primary', align = 'left', onClick, className, valueClassName }: StatCardProps) {
   const c = TINTS[tint];
   const right = align === 'right';
+  const Comp = onClick ? 'button' : 'div';
   return (
-    <div className={cn('rounded-xl border px-4 py-4', c.card, right ? 'pl-14 sm:pl-16' : '', className)}>
+    <Comp
+      type={onClick ? 'button' : undefined}
+      onClick={onClick}
+      className={cn('rounded-xl border px-4 py-4 text-left', c.card, right ? 'pl-14 sm:pl-16' : '', onClick && 'w-full cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-rasoi-lg', className)}
+    >
       <div className={cn('flex items-center gap-2 text-sm font-medium', c.label, right && 'justify-end')}>
         {!right && <span className={cn('grid h-8 w-8 place-items-center rounded-lg', c.icon)}>{icon}</span>}
         <span className="min-w-0 truncate">{label}</span>
         {right && <span className={cn('grid h-8 w-8 place-items-center rounded-lg', c.icon)}>{icon}</span>}
       </div>
       <div className={cn('mt-3 text-3xl font-semibold leading-none tabular-nums', c.value, right && 'text-right', valueClassName)}>{value}</div>
-    </div>
+    </Comp>
   );
 }
