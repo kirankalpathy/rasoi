@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Tooltip } from 'antd';
-import { BookOpen, Globe, Heart, Minus, Plus, LibraryBig, UtensilsCrossed } from 'lucide-react';
+import { Button } from 'antd';
+import { BookOpen, Globe, Heart, LibraryBig, Plus, UtensilsCrossed } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader';
 import { useI18n } from '../i18n';
@@ -10,6 +10,8 @@ import { getRecentlyCookedRecipeIds, removeRecipeCooked } from '../services/cook
 import { subscribeDb } from '../services/dbEvents';
 import type { Recipe } from '../types/recipe';
 import RecipeImagePlaceholder from '../components/common/RecipeImagePlaceholder';
+import RemoveButton from '../components/common/RemoveButton';
+import StatCard from '../components/common/StatCard';
 
 export default function HomePage() {
   const { t } = useI18n();
@@ -49,13 +51,6 @@ export default function HomePage() {
       .filter((r): r is { recipe: Recipe; cookedAt: string } => r !== null);
   }, [recipes, cookRefresh]);
 
-  const statCards = [
-    { key: 'total', icon: BookOpen, label: t('home.stats.totalRecipes'), value: stats.total, color: 'text-rasoi-primary', bg: 'bg-rasoi-primary/[0.1] dark:bg-rasoi-primary/[0.12]', onClick: () => navigate('/recipes') },
-    { key: 'favourites', icon: Heart, label: t('home.stats.favourites'), value: stats.favourites + favouriteCollectionsCount, color: 'text-red-500', bg: 'bg-red-500/[0.1] dark:bg-red-500/[0.12]', onClick: () => navigate('/favourites') },
-    { key: 'cuisines', icon: Globe, label: t('home.stats.cuisines'), value: stats.cuisines, color: 'text-sky-500', bg: 'bg-sky-500/[0.1] dark:bg-sky-500/[0.12]', onClick: () => navigate('/recipes') },
-    { key: 'collections', icon: LibraryBig, label: t('home.stats.collections'), value: collectionsCount, color: 'text-amber-500', bg: 'bg-amber-500/[0.1] dark:bg-amber-500/[0.12]', onClick: () => navigate('/collections') },
-  ];
-
   return (
     <div className="relative space-y-5">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center overflow-hidden">
@@ -70,26 +65,10 @@ export default function HomePage() {
         />
 
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {statCards.map((card) => {
-            const Icon = card.icon;
-            return (
-              <button
-                key={card.key}
-                type="button"
-                onClick={card.onClick}
-                className="rasoi-card rasoi-slide-up group p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-rasoi-lg"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${card.bg} ${card.color}`}>
-                    <Icon size={20} />
-                  </div>
-                  <span className="text-3xl font-semibold tracking-[-0.03em] text-rasoi-role-text">{card.value}</span>
-                </div>
-                <p className="mt-4 text-sm font-medium text-rasoi-ink/60 dark:text-white/55">{card.label}</p>
-              </button>
-            );
-          })}
-
+          <StatCard tint="primary" icon={<BookOpen size={16} />} label={t('home.stats.totalRecipes')} value={String(stats.total)} onClick={() => navigate('/recipes')} className="rasoi-slide-up" />
+          <StatCard tint="red" icon={<Heart size={16} />} label={t('home.stats.favourites')} value={String(stats.favourites + favouriteCollectionsCount)} onClick={() => navigate('/favourites')} className="rasoi-slide-up" />
+          <StatCard tint="sky" icon={<Globe size={16} />} label={t('home.stats.cuisines')} value={String(stats.cuisines)} onClick={() => navigate('/recipes')} className="rasoi-slide-up" />
+          <StatCard tint="amber" icon={<LibraryBig size={16} />} label={t('home.stats.collections')} value={String(collectionsCount)} onClick={() => navigate('/collections')} className="rasoi-slide-up" />
         </section>
 
         <section className="rasoi-card p-6 sm:p-8">
@@ -131,17 +110,9 @@ export default function HomePage() {
                   className="rasoi-card group cursor-pointer overflow-hidden text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-rasoi-lg"
                 >
                   <div className="relative h-36 overflow-hidden bg-rasoi-ink/[0.04] dark:bg-white/[0.04]">
-                    <Tooltip title={t('collections.remove')}>
-                      <button
-                        type="button"
-                        aria-label={t('collections.remove')}
-                        className="absolute right-2 top-2 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full bg-red-500 text-white shadow-sm transition hover:bg-red-600"
-                        onClick={(e) => { e.stopPropagation(); removeRecipeCooked(recipe.id); setCookRefresh((n) => n + 1); }}
-                        onKeyDown={(e) => e.stopPropagation()}
-                      >
-                        <Minus size={14} strokeWidth={2.5} />
-                      </button>
-                    </Tooltip>
+                    <div className="absolute right-2 top-2 z-10">
+                      <RemoveButton tooltip={t('home.recentlyCooked.remove')} onClick={() => { removeRecipeCooked(recipe.id); setCookRefresh((n) => n + 1); }} />
+                    </div>
                     {recipe.imageDataUrl ? <img src={recipe.imageDataUrl} alt={recipe.name} draggable={false} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" /> : <RecipeImagePlaceholder iconSize={34} name={recipe.name} />}
                   </div>
                   <div className="p-4">

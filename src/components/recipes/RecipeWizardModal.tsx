@@ -227,12 +227,12 @@ export default function RecipeWizardModal({ open, recipe, onClose, onSaved }: Re
         imageDataUrl,
         favourite: recipe?.favourite ?? false,
         servings: recipe?.servings ?? 1,
-        yieldCount: recipe?.yieldCount ?? 1,
         prepTimeMinutes: recipe?.prepTimeMinutes ?? 0,
         cookTimeMinutes: recipe?.cookTimeMinutes ?? 0,
         ingredients: recipe?.ingredients ?? [],
         steps: recipe?.steps ?? [],
         servedWith: recipe?.servedWith ?? [],
+        tags: recipe?.tags ?? [],
       };
       const saved = isEdit && recipe ? await updateRecipe(recipe.id, input) : await createRecipe(input);
       if (saved) onSaved(saved);

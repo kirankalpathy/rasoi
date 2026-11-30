@@ -23,3 +23,17 @@ export function getTagColorProps(color: string): { color?: string; style?: CSSPr
     },
   };
 }
+
+
+const TAG_PALETTE = [
+  '#E05A47', '#E58A2E', '#D4A017', '#5BA55B', '#2BA6A0',
+  '#4A90D9', '#7B68C8', '#D05F8F', '#8B6E4E', '#5B7FA5',
+  '#C75B39', '#3D9E6E', '#7A8B3D', '#B05CA0', '#4B8B9E',
+];
+
+export function getDeterministicTagColor(name: string): string {
+  let hash = 0;
+  const str = name.trim().toLowerCase();
+  for (let i = 0; i < str.length; i++) hash = (hash * 31 + str.charCodeAt(i)) | 0;
+  return TAG_PALETTE[Math.abs(hash) % TAG_PALETTE.length]!;
+}

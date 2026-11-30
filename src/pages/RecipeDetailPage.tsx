@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, App, Button, Spin, Tooltip } from 'antd';
-import { AlertTriangle, ChefHat, Download, Heart, HeartCrack, Link2, Pencil, Play, ShoppingBasket, Star, Trash2, Undo2 } from 'lucide-react';
+import { AlertTriangle, ChefHat, Clock, Download, Heart, HeartCrack, Link2, Minus, Play, Plus, ShoppingBasket, Star, Undo2, Users } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader';
 import { useI18n } from '../i18n';
@@ -14,9 +14,19 @@ import { MEASURE_OPTIONS } from '../config/recipeConfig';
 import { formatDurationMinutes } from '../utils/time';
 import MarkdownText from '../components/common/MarkdownText';
 import FoodLabelIndicator, { dietaryCategoryToFoodLabel } from '../components/common/FoodLabelIndicator';
-import FavouriteButton from '../components/common/FavouriteButton';
-import RecipeImagePlaceholder from '../components/common/RecipeImagePlaceholder';
+import ImagePreview from '../components/common/ImagePreview';
 import RecipeTags from '../components/recipes/RecipeTags';
+import EditButton from '../components/common/EditButton';
+import DeleteButton from '../components/common/DeleteButton';
+import IconButton from '../components/common/IconButton';
+import StatCard from '../components/common/StatCard';
+
+function scaleQuantity(value: number | null, factor: number): string {
+  if (value === null || !Number.isFinite(value)) return '';
+  const scaled = value * factor;
+  const rounded = Math.round(scaled * 100) / 100;
+  return Number.isInteger(rounded) ? String(rounded) : String(rounded).replace(/\.0+$|(?<=\.\d*[1-9])0+$/g, '');
+}
 
 export default function RecipeDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -29,6 +39,7 @@ export default function RecipeDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [allRecipes, setAllRecipes] = useState<Recipe[]>([]);
+  const [displayServings, setDisplayServings] = useState<number>(1);
 
   const refresh = useCallback(async () => {
     if (!id) return;
@@ -36,6 +47,7 @@ export default function RecipeDetailPage() {
       setError(null);
       const data = await getRecipe(id);
       setRecipe(data);
+      if (data) setDisplayServings((prev) => prev > 0 ? prev : Math.max(1, data.servings || 1));
     } catch (e) {
       setError(e instanceof Error ? e.message : t('recipes.loadError', { recipe: id ?? '' }));
     } finally {
@@ -52,6 +64,10 @@ export default function RecipeDetailPage() {
     void loadRecipes().then(setAllRecipes).catch(() => {});
   }, []);
 
+  useEffect(() => {
+    if (recipe) setDisplayServings(Math.max(1, recipe.servings || 1));
+  }, [recipe?.id, recipe?.servings]);
+
   const handleExportPdf = async () => {
     if (!recipe || exporting) return;
     setExporting(true);
@@ -65,6 +81,21 @@ export default function RecipeDetailPage() {
     }
   };
 
+  const baseServings = Math.max(1, recipe?.servings || 1);
+  const servingsFactor = displayServings / baseServings;
+  const servingsChanged = displayServings !== baseServings;
+  const timeNote = 'Time estimates may vary with batch (serving) size.';
+
+  const scaledIngredients = useMemo(() => {
+    if (!recipe) return [];
+    return recipe.ingredients.map((row) => {
+      const measureLabel = MEASURE_OPTIONS.find((m) => m.value === row.measure)?.label ?? row.measure;
+      const qty = scaleQuantity(row.quantity, servingsFactor);
+      const qtyText = [qty, measureLabel].filter(Boolean).join(' ');
+      return { ...row, qtyText };
+    });
+  }, [recipe, servingsFactor]);
+
   if (loading) return <div className="grid place-items-center p-10"><Spin /></div>;
   if (error) return <Alert type="error" showIcon title={error} />;
   if (!recipe) return <Alert type="warning" showIcon title={t('recipes.notFound', { recipe: id ?? '' })} />;
@@ -73,140 +104,149 @@ export default function RecipeDetailPage() {
 
   return (
     <div className="space-y-4">
-      <div className="space-y-2">
-        <PageHeader
-          eyebrow={t('nav.group.library')}
-          title={(
-            <span className="inline-flex items-center gap-2">
-              {foodLabel ? <FoodLabelIndicator state={foodLabel} size={22} /> : null}
-              <span>{recipe.name}</span>
-            </span>
-          )}
-          actions={(
-            <>
-              <Button type="primary" icon={<Play size={16} />} onClick={() => { setCookModeActive(true); navigate(`/recipes/${recipe.id}/cook`); }}>{t('cookMode.title')}</Button>
-              <Button icon={<Download size={16} />} loading={exporting} onClick={() => void handleExportPdf()}>{t('recipes.exportPdf')}</Button>
-              <Button icon={<Pencil size={16} />} onClick={() => navigate(`/recipes/${recipe.id}/edit`)}>{t('common.edit')}</Button>
-              <Button
-                danger
-                icon={<Trash2 size={16} />}
-                onClick={() => {
-                  modal.confirm({
-                    title: <span className="text-red-500">{t('recipes.deleteConfirm.title', { recipe: recipe.name })}</span>,
-                    icon: <AlertTriangle size={20} className="mr-2 text-red-500" />,
-                    content: (
-                      <div className="text-sm text-rasoi-role-text">
-                        {t('recipes.deleteConfirm.body', { recipe: recipe.name })}
-                      </div>
-                    ),
-                    okText: t('common.proceed'),
-                    cancelText: t('common.cancel'),
-                    okButtonProps: { danger: true },
-                    centered: true,
-                    onOk: async () => {
-                      await deleteRecipe(recipe.id);
-                      navigate('/recipes');
-                      toast.success(t('recipes.deleted', { recipe: recipe.name }), {
-                        action: {
-                          label: t('common.undo'),
-                          icon: <Undo2 size={14} />,
-                          onClick: () => {
-                            void (async () => {
-                              try {
-                                await restoreRecipe(recipe);
-                                toast.success(t('recipes.restored', { recipe: recipe.name }));
-                              } catch (e) {
-                                toast.error(e instanceof Error ? e.message : 'Could not restore recipe.');
-                              }
-                            })();
-                          },
+      <PageHeader
+        eyebrow={t('nav.group.library')}
+        actions={(
+          <>
+            <Button type="primary" icon={<Play size={16} />} onClick={() => { setCookModeActive(true); navigate(`/recipes/${recipe.id}/cook`); }}>{t('cookMode.title')}</Button>
+            <Button icon={<Download size={16} />} loading={exporting} onClick={() => void handleExportPdf()}>{t('recipes.exportPdf')}</Button>
+            <EditButton type="default" size="middle" iconSize={16} onClick={() => navigate(`/recipes/${recipe.id}/edit`)} />
+            <DeleteButton
+              type="default"
+              size="middle"
+              iconSize={16}
+              onClick={() => {
+                modal.confirm({
+                  title: <span className="text-red-500">{t('recipes.deleteConfirm.title', { recipe: recipe.name })}</span>,
+                  icon: <AlertTriangle size={20} className="mr-2 text-red-500" />,
+                  content: (
+                    <div className="text-sm text-rasoi-role-text">
+                      {t('recipes.deleteConfirm.body', { recipe: recipe.name })}
+                    </div>
+                  ),
+                  okText: t('common.proceed'),
+                  cancelText: t('common.cancel'),
+                  okButtonProps: { danger: true },
+                  centered: true,
+                  onOk: async () => {
+                    await deleteRecipe(recipe.id);
+                    navigate('/recipes');
+                    toast.success(t('recipes.deleted', { recipe: recipe.name }), {
+                      action: {
+                        label: t('common.undo'),
+                        icon: <Undo2 size={14} />,
+                        onClick: () => {
+                          void (async () => {
+                            try {
+                              await restoreRecipe(recipe);
+                              toast.success(t('recipes.restored', { recipe: recipe.name }));
+                            } catch (e) {
+                              toast.error(e instanceof Error ? e.message : 'Could not restore recipe.');
+                            }
+                          })();
                         },
-                      });
-                    },
-                  });
-                }}
-              >
-                {t('common.delete')}
-              </Button>
-            </>
-          )}
-        />
-        <RecipeTags recipe={recipe} className="flex flex-wrap gap-1.5" />
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-rasoi-ink/60 dark:text-white/55">
-          <span><span className="font-medium text-rasoi-ink/75 dark:text-white/70">Servings:</span> {recipe.servings}</span>
-          <span><span className="font-medium text-rasoi-ink/75 dark:text-white/70">Yield:</span> {recipe.yieldCount}</span>
-          <span><span className="font-medium text-rasoi-ink/75 dark:text-white/70">Ready In:</span> {formatDurationMinutes(recipe.prepTimeMinutes + recipe.cookTimeMinutes)}</span>
+                      },
+                    });
+                  },
+                });
+              }}
+            />
+          </>
+        )}
+      />
+
+      <div className="rasoi-card p-4 sm:p-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-2xl font-semibold tracking-tight text-rasoi-role-text sm:text-3xl">
+              <span className="inline-flex items-center gap-2">
+                {foodLabel ? <FoodLabelIndicator state={foodLabel} size={22} /> : null}
+                <span className="break-words">{recipe.name}</span>
+              </span>
+            </h1>
+            <RecipeTags recipe={recipe} className="mt-2 flex flex-wrap gap-1.5" />
+          </div>
+          <div className="flex justify-center sm:justify-end">
+            <ImagePreview
+              src={recipe.imageDataUrl}
+              name={recipe.name}
+              alt={recipe.name}
+              className="h-20 w-20 sm:h-24 sm:w-24"
+              imageContainerClassName="rounded-2xl"
+              placeholderIconSize={32}
+              favourite={!!recipe.favourite}
+              onToggleFavourite={async () => {
+                const updated = await toggleFavourite(recipe.id);
+                if (updated) {
+                  if (updated.favourite) {
+                    toast.neutral(<>{updated.name} is now a favourite!</>, { icon: <Heart size={18} className="shrink-0 fill-red-500 text-red-500" aria-hidden="true" /> });
+                  } else {
+                    toast.neutral(<>{updated.name} is removed from your favourites</>, { icon: <HeartCrack size={18} className="shrink-0 text-amber-500" aria-hidden="true" /> });
+                  }
+                }
+                void refresh();
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <StatCard
+            tint="sky"
+            icon={<Users size={16} />}
+            label="Servings"
+            value={(
+              <div className="flex items-center gap-2">
+                <IconButton type="text" size="small" tooltip="Decrease servings" ariaLabel="Decrease servings" icon={<Minus size={14} />} disabled={displayServings <= 1} onClick={() => setDisplayServings((s) => Math.max(1, s - 1))} className="!h-7 !w-7 !min-w-0 !rounded-full !border !border-rasoi-ink/[0.14] !bg-white/70 !p-0 !text-rasoi-ink/80 hover:!bg-white dark:!border-white/[0.14] dark:!bg-white/[0.04] dark:!text-white/85 dark:hover:!bg-white/10" />
+                <span className="min-w-8 text-center">{displayServings}</span>
+                <IconButton type="text" size="small" tooltip="Increase servings" ariaLabel="Increase servings" icon={<Plus size={14} />} onClick={() => setDisplayServings((s) => s + 1)} className="!h-7 !w-7 !min-w-0 !rounded-full !border !border-rasoi-ink/[0.14] !bg-white/70 !p-0 !text-rasoi-ink/80 hover:!bg-white dark:!border-white/[0.14] dark:!bg-white/[0.04] dark:!text-white/85 dark:hover:!bg-white/10" />
+              </div>
+            )}
+            valueClassName="text-2xl sm:text-3xl"
+          />
+          <StatCard tint="sky" icon={<ShoppingBasket size={16} />} label="Ingredients" value={String(recipe.ingredients.length)} valueClassName="text-2xl sm:text-3xl" />
+          <StatCard tint="emerald" icon={<Clock size={16} />} label={<>{'Prep Time'}{servingsChanged ? <Tooltip title={timeNote}><span className="ml-0.5 text-amber-500">*</span></Tooltip> : null}</>} value={formatDurationMinutes(recipe.prepTimeMinutes)} valueClassName="text-2xl sm:text-3xl" />
+          <StatCard tint="orange" icon={<Clock size={16} />} label={<>{'Cooking Time'}{servingsChanged ? <Tooltip title={timeNote}><span className="ml-0.5 text-amber-500">*</span></Tooltip> : null}</>} value={formatDurationMinutes(recipe.cookTimeMinutes)} valueClassName="text-2xl sm:text-3xl" />
+          <StatCard tint="violet" icon={<Clock size={16} />} label={<>{'Ready In'}{servingsChanged ? <Tooltip title={timeNote}><span className="ml-0.5 text-amber-500">*</span></Tooltip> : null}</>} value={formatDurationMinutes(recipe.prepTimeMinutes + recipe.cookTimeMinutes)} valueClassName="text-2xl sm:text-3xl" />
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
-        <div className="rasoi-card p-4 sm:p-5">
-          <h2 className="inline-flex items-center gap-2 text-sm font-semibold text-rasoi-role-text"><ShoppingBasket size={16} className="text-rasoi-primary dark:text-rasoi-primary-hover" />Ingredients ({recipe.ingredients.length})</h2>
-          {recipe.ingredients.length === 0 ? (
-            <p className="mt-3 text-sm text-rasoi-ink/50 dark:text-white/45">No ingredients added yet.</p>
-          ) : (
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full min-w-[280px] text-sm">
-                <thead>
-                  <tr className="border-b border-rasoi-ink/10 text-left text-xs font-semibold uppercase tracking-[0.03em] text-rasoi-ink/50 dark:border-white/10 dark:text-white/45">
-                    <th className="w-8 py-1.5 pr-2">#</th>
-                    <th className="py-1.5 pr-2">Ingredient</th>
-                    <th className="w-28 whitespace-nowrap py-1.5">Qty</th>
+      <div className="rasoi-card p-4 sm:p-5">
+        <h2 className="inline-flex items-center gap-2 text-sm font-semibold text-rasoi-role-text"><ShoppingBasket size={16} className="text-rasoi-primary dark:text-rasoi-primary-hover" />Ingredients</h2>
+        {scaledIngredients.length === 0 ? (
+          <p className="mt-3 text-sm text-rasoi-ink/50 dark:text-white/45">No ingredients added yet.</p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[320px] border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-rasoi-ink/15 text-left text-xs font-semibold uppercase tracking-[0.03em] text-rasoi-ink/50 dark:border-white/15 dark:text-white/45">
+                  <th className="w-10 px-2 py-2.5">#</th>
+                  <th className="px-2 py-2.5">Ingredient</th>
+                  <th className="w-[45%] whitespace-nowrap px-2 py-2.5">Quantity</th>
+                </tr>
+              </thead>
+              <tbody>
+                {scaledIngredients.map((row, idx) => (
+                  <tr key={idx} className={`border-b border-rasoi-ink/10 transition-colors hover:bg-rasoi-ink/[0.04] last:border-b-0 dark:border-white/10 dark:hover:bg-white/[0.05] ${idx % 2 === 1 ? 'bg-rasoi-ink/[0.02] dark:bg-white/[0.02]' : ''}`}>
+                    <td className="px-2 py-3 align-middle text-rasoi-ink/45 dark:text-white/45">{idx + 1}</td>
+                    <td className="px-2 py-3 align-middle font-medium text-rasoi-role-text">
+                      <div className="flex items-start gap-2 leading-6">
+                        {row.isMainIngredient ? (
+                          <Tooltip title="Star Ingredient">
+                            <Star size={15} className="mt-1 shrink-0 fill-amber-400 text-amber-500" aria-label="Star Ingredient" />
+                          </Tooltip>
+                        ) : null}
+                        <span className="min-w-0 text-[15px] leading-6">{row.ingredient || '—'}</span>
+                      </div>
+                      {row.comments ? <div className="mt-0.5 text-xs font-normal leading-4 text-rasoi-ink/50 dark:text-white/45">{row.comments}</div> : null}
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-3 align-middle text-[15px] text-rasoi-ink/80 dark:text-white/75">{row.qtyText || '—'}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {recipe.ingredients.map((row, idx) => {
-                    const measureLabel = MEASURE_OPTIONS.find((m) => m.value === row.measure)?.label ?? row.measure;
-                    const qty = row.quantity === null ? '' : Number.isInteger(row.quantity) ? String(row.quantity) : String(row.quantity);
-                    const qtyText = [qty, measureLabel].filter(Boolean).join(' ');
-                    return (
-                      <tr key={idx} className={`border-b border-rasoi-ink/6 last:border-b-0 dark:border-white/6 ${idx % 2 === 1 ? 'bg-rasoi-ink/[0.02] dark:bg-white/[0.02]' : ''}`}>
-                        <td className="py-1.5 pr-2 align-top text-rasoi-ink/45 dark:text-white/45">{idx + 1}</td>
-                        <td className="py-1.5 pr-2 align-top font-medium text-rasoi-role-text">
-                          <div className="flex items-start gap-1.5 leading-5">
-                            {row.isMainIngredient ? (
-                              <Tooltip title="Star Ingredient">
-                                <Star size={14} className="mt-0.5 shrink-0 fill-amber-400 text-amber-500" aria-label="Star Ingredient" />
-                              </Tooltip>
-                            ) : null}
-                            <span>{row.ingredient || '—'}</span>
-                          </div>
-                          {row.comments ? <div className="text-xs font-normal leading-4 text-rasoi-ink/50 dark:text-white/45">{row.comments}</div> : null}
-                        </td>
-                        <td className="whitespace-nowrap py-1.5 align-top text-rasoi-ink/70 dark:text-white/70">{qtyText || '—'}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
-        <div className="rasoi-card overflow-hidden">
-          <div className="relative h-64 w-full bg-rasoi-ink/[0.04] dark:bg-white/[0.04] sm:h-72 lg:h-full lg:min-h-[320px]">
-            {recipe.imageDataUrl ? <img draggable={false} src={recipe.imageDataUrl} alt={recipe.name} className="h-full w-full object-cover" /> : <RecipeImagePlaceholder iconSize={56} name={recipe.name} />}
-            <div className="absolute right-3 top-3 z-10">
-              <FavouriteButton
-                favourite={!!recipe.favourite}
-                overlay
-                iconSize={18}
-                className="!h-9 !w-9"
-                onToggle={async () => {
-                  const updated = await toggleFavourite(recipe.id);
-                  if (updated) {
-                    if (updated.favourite) {
-                      toast.neutral(<>{updated.name} is now a favourite!</>, { icon: <Heart size={18} className="shrink-0 fill-red-500 text-red-500" aria-hidden="true" /> });
-                    } else {
-                      toast.neutral(<>{updated.name} is removed from your favourites</>, { icon: <HeartCrack size={18} className="shrink-0 text-amber-500" aria-hidden="true" /> });
-                    }
-                  }
-                  void refresh();
-                }}
-              />
-            </div>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </div>
+        )}
       </div>
 
       <div className="rasoi-card p-4 sm:p-5">

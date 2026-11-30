@@ -1,12 +1,13 @@
-import { Button, Tooltip } from 'antd';
-import { ChevronDown, ChevronUp, Grid2x2X, Pencil, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { Recipe } from '../../types/recipe';
 import { useI18n } from '../../i18n';
 import { dietaryCategoryToFoodLabel } from '../common/FoodLabelIndicator';
 import FoodLabelIndicator from '../common/FoodLabelIndicator';
-import RecipeImagePlaceholder from '../common/RecipeImagePlaceholder';
-import FavouriteButton from '../common/FavouriteButton';
-import ClickTooltip from '../common/ClickTooltip';
+import ImagePreview from '../common/ImagePreview';
+import IconButton from '../common/IconButton';
+import RemoveButton from '../common/RemoveButton';
+import EditButton from '../common/EditButton';
+import DeleteButton from '../common/DeleteButton';
 import RecipeTags from './RecipeTags';
 
 interface RecipeListItemProps {
@@ -37,9 +38,16 @@ export default function RecipeListItem({ recipe, onOpen, onEdit, onDelete, onRem
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(recipe); } }}
     >
       {typeof position === 'number' ? <span className="inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full bg-rasoi-ink/10 px-1.5 text-[0.6875rem] font-semibold text-rasoi-ink/60 dark:bg-white/10 dark:text-white/60">{position}</span> : null}
-      <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-rasoi-ink/[0.04] dark:bg-white/[0.04] sm:h-20 sm:w-20">
-        {recipe.imageDataUrl ? <img draggable={false} src={recipe.imageDataUrl} alt={recipe.name} className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.05]" /> : <RecipeImagePlaceholder iconSize={28} name={recipe.name} />}
-      </div>
+      <ImagePreview
+        src={recipe.imageDataUrl}
+        name={recipe.name}
+        alt={recipe.name}
+        className="h-16 w-16 sm:h-20 sm:w-20"
+        imageClassName="transition-transform duration-200 group-hover:scale-[1.05]"
+        placeholderIconSize={28}
+        favourite={!!recipe.favourite}
+        onToggleFavourite={onToggleFavourite ? () => onToggleFavourite(recipe) : undefined}
+      />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
           {foodLabel ? <FoodLabelIndicator state={foodLabel} size={14} /> : null}
@@ -47,42 +55,20 @@ export default function RecipeListItem({ recipe, onOpen, onEdit, onDelete, onRem
             {recipe.name}
           </span>
         </div>
-        <RecipeTags recipe={recipe} className="mt-1 flex flex-wrap items-center gap-1" />
+        <RecipeTags recipe={recipe} className="mt-1" />
       </div>
       <div className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
         {onMoveUp || onMoveDown ? (
           <div className="mr-1 flex items-center gap-0.5">
-            <ClickTooltip title="Move before">
-              <Button type="text" size="small" aria-label="Move before" icon={<ChevronUp size={16} />} disabled={disableMoveUp} onClick={(e) => { onMoveUp?.(); (e.currentTarget as HTMLElement).blur(); }} />
-            </ClickTooltip>
-            <ClickTooltip title="Move after">
-              <Button type="text" size="small" aria-label="Move after" icon={<ChevronDown size={16} />} disabled={disableMoveDown} onClick={(e) => { onMoveDown?.(); (e.currentTarget as HTMLElement).blur(); }} />
-            </ClickTooltip>
+            <IconButton tooltip="Move before" ariaLabel="Move before" icon={<ChevronUp size={16} />} type="text" size="small" disabled={disableMoveUp} onClick={(e) => { onMoveUp?.(); (e.currentTarget as HTMLElement).blur(); }} />
+            <IconButton tooltip="Move after" ariaLabel="Move after" icon={<ChevronDown size={16} />} type="text" size="small" disabled={disableMoveDown} onClick={(e) => { onMoveDown?.(); (e.currentTarget as HTMLElement).blur(); }} />
           </div>
         ) : null}
-        {onToggleFavourite ? <FavouriteButton favourite={!!recipe.favourite} onToggle={() => onToggleFavourite(recipe)} /> : null}
         {onRemove ? (
-          <Tooltip title={t('collections.remove')}>
-            <button
-              type="button"
-              aria-label={t('collections.remove')}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-red-500 transition hover:bg-red-500/10 hover:text-red-600 dark:text-red-400 dark:hover:bg-red-400/10"
-              onClick={() => onRemove(recipe)}
-            >
-              <Grid2x2X size={14} strokeWidth={2.5} />
-            </button>
-          </Tooltip>
+          <RemoveButton tooltip={t('collections.remove')} onClick={() => onRemove(recipe)} />
         ) : null}
-        {onEdit ? (
-          <Tooltip title={t('common.edit')}>
-            <Button type="text" size="small" aria-label={t('common.edit')} icon={<Pencil size={15} />} onClick={() => onEdit(recipe)} />
-          </Tooltip>
-        ) : null}
-        {!onRemove && onDelete ? (
-          <Tooltip title={t('common.delete')}>
-            <Button type="text" size="small" danger aria-label={t('common.delete')} icon={<Trash2 size={15} />} onClick={() => onDelete(recipe)} />
-          </Tooltip>
-        ) : null}
+        {onEdit ? <EditButton onClick={() => onEdit(recipe)} /> : null}
+        {!onRemove && onDelete ? <DeleteButton onClick={() => onDelete(recipe)} /> : null}
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Alert, Button, Checkbox, Form, Input, InputNumber, Modal, Select, Tag, Tooltip, Upload } from 'antd';
+import { Button, Checkbox, Form, Input, InputNumber, Modal, Select, Tag, Tooltip, Upload } from 'antd';
 import { AlertTriangle, ArrowDown, ArrowUp, ChefHat, ChevronsRight, ClipboardList, Clock, IndentDecrease, IndentIncrease, Link2, Plus, ShoppingBasket, Star, Trash2, Undo2, Upload as UploadIcon, UtensilsCrossed, X } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader';
@@ -9,7 +9,6 @@ import { addCuisine, createRecipe, deleteCuisineAndReassign, getRecipe, loadCuis
 import { Course, DietaryCategory, SkillLevel, type Ingredient, type Recipe, type RecipeInput, type RecipeStep, type ServedWithItem } from '../types/recipe';
 import { useToast } from '../components/common/toast/ToastProvider';
 import { useUnsavedChangesPrompt } from '../hooks/useUnsavedChangesPrompt';
-import { formatDurationMinutes } from '../utils/time';
 import MarkdownEditor from '../components/common/MarkdownEditor';
 import { getTagColorProps } from '../utils/color';
 
@@ -18,6 +17,7 @@ interface FormValues {
   cuisine?: string;
   course: Course;
   skillLevel: SkillLevel;
+  tags?: string[];
   dietaryCategory: DietaryCategory;
 }
 
@@ -101,6 +101,7 @@ export default function RecipeFormPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [form] = Form.useForm<FormValues>();
+  const watchedTags = Form.useWatch('tags', form) ?? [];
   const watchedName = Form.useWatch('name', form) ?? '';
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
@@ -110,10 +111,10 @@ export default function RecipeFormPage() {
   const [cuisineSearch, setCuisineSearch] = useState('');
   const [imageDataUrl, setImageDataUrl] = useState<string | undefined>(undefined);
   const [servings, setServings] = useState<number>(1);
-  const [yieldCount, setYieldCount] = useState<number>(1);
   const [prepTimeMinutes, setPrepTimeMinutes] = useState<number>(0);
   const [cookTimeMinutes, setCookTimeMinutes] = useState<number>(0);
   const [servedWith, setServedWith] = useState<ServedWithItem[]>([]);
+  const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
   const [allRecipes, setAllRecipes] = useState<Recipe[]>([]);
   const [ingredients, setIngredients] = useState<IngredientRow[]>(() => ensureTrailingEmptyRow([]));
   const [selectedIngredientIds, setSelectedIngredientIds] = useState<string[]>([]);
@@ -128,13 +129,13 @@ export default function RecipeFormPage() {
     return JSON.stringify({
       vals,
       imageDataUrl: imageDataUrl ?? '',
-      servings, yieldCount, prepTimeMinutes, cookTimeMinutes,
+      servings, prepTimeMinutes, cookTimeMinutes,
       ingredients: ingredients.filter(hasIngredientContent).map(({ id, ...r }) => r),
       steps: steps.filter(hasStepContent).map(({ id, ...r }) => r),
       servedWith,
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form, formTick, imageDataUrl, servings, yieldCount, prepTimeMinutes, cookTimeMinutes, ingredients, steps, servedWith]);
+  }, [form, formTick, imageDataUrl, servings, prepTimeMinutes, cookTimeMinutes, ingredients, steps, servedWith]);
   const isDirty = hydratedRef.current && initialSnapshotRef.current !== '' && initialSnapshotRef.current !== '__saved__' && currentSnapshot !== initialSnapshotRef.current;
   useUnsavedChangesPrompt(isDirty);
   const [selectedStepIds, setSelectedStepIds] = useState<string[]>([]);
@@ -169,7 +170,6 @@ export default function RecipeFormPage() {
           if (existing) {
             setImageDataUrl(existing.imageDataUrl);
             setServings(existing.servings ?? 1);
-            setYieldCount(existing.yieldCount ?? 1);
             setPrepTimeMinutes(existing.prepTimeMinutes ?? 0);
             setCookTimeMinutes(existing.cookTimeMinutes ?? 0);
             setServedWith(existing.servedWith ?? []);
@@ -186,12 +186,12 @@ export default function RecipeFormPage() {
               cuisine: existing.cuisine || undefined,
               course: existing.course,
               skillLevel: existing.skillLevel,
+              tags: existing.tags ?? [],
               dietaryCategory: existing.dietaryCategory,
             });
           }
         } else {
           setServings(1);
-          setYieldCount(1);
           setPrepTimeMinutes(0);
           setCookTimeMinutes(0);
           setServedWith([]);
@@ -208,6 +208,7 @@ export default function RecipeFormPage() {
             cuisine: 'Other',
             course: Course.Other,
             skillLevel: SkillLevel.Beginner,
+            tags: [],
             dietaryCategory: DietaryCategory.Other,
           });
         }
@@ -225,16 +226,25 @@ export default function RecipeFormPage() {
     setCuisines(allCuisines);
     const seen = new Set<string>();
     const recent: string[] = [];
+    const tagSeen = new Set<string>();
+    const tags: string[] = [];
     for (const r of recipes) {
       const c = r.cuisine?.trim();
-      if (!c) continue;
-      const key = c.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      recent.push(c);
-      if (recent.length >= 3) break;
+      if (c) {
+        const key = c.toLowerCase();
+        if (!seen.has(key)) { seen.add(key); if (recent.length < 3) recent.push(c); }
+      }
+      for (const t of r.tags ?? []) {
+        const tag = t.trim();
+        if (!tag) continue;
+        const k = tag.toLowerCase();
+        if (tagSeen.has(k)) continue;
+        tagSeen.add(k);
+        tags.push(tag);
+      }
     }
     setRecentCuisines(recent);
+    setTagSuggestions(tags.sort((a, b) => a.localeCompare(b)));
   };
 
   const handleDeleteCuisine = async (name: string) => {
@@ -707,11 +717,11 @@ export default function RecipeFormPage() {
             cuisine: values.cuisine?.trim() ?? '',
             course: values.course,
             skillLevel: values.skillLevel,
+            tags: (values.tags ?? []).map((t) => String(t).trim().slice(0, 15)).filter(Boolean).slice(0, 3),
             dietaryCategory: values.dietaryCategory,
             imageDataUrl,
             favourite: recipe?.favourite ?? false,
             servings: Math.max(1, Math.floor(servings || 1)),
-            yieldCount: Math.max(1, Math.floor(yieldCount || 1)),
             prepTimeMinutes: Math.min(180, Math.max(0, Math.floor(prepTimeMinutes || 0))),
             cookTimeMinutes: Math.min(360, Math.max(0, Math.floor(cookTimeMinutes || 0))),
             ingredients: ingredients.filter(hasIngredientContent).map(({ id: _id, ...rest }) => rest),
@@ -881,9 +891,75 @@ export default function RecipeFormPage() {
                   }}
                 />
               </Form.Item>
+
+              <Form.Item name="tags" label="Tags" className="!mb-0 sm:col-span-2">
+                <Select
+                  mode="tags"
+                  allowClear
+                  showSearch={(watchedTags?.length ?? 0) < 3}
+                  placeholder={(watchedTags?.length ?? 0) >= 3 ? 'Maximum 3 tags selected' : 'Add up to 3 tags'}
+                  maxCount={3}
+                  getPopupContainer={(trigger) => trigger.parentElement ?? document.body}
+                  classNames={{ popup: { root: 'border border-rasoi-ink/10 dark:border-white/10 rounded-lg shadow-rasoi' } }}
+                  menuItemSelectedIcon={null}
+                  options={tagSuggestions.map((t) => ({ value: t, label: t }))}
+                  filterOption={(input, option) => String(option?.value ?? '').toLowerCase().includes(input.toLowerCase())}
+                  optionRender={(option) => {
+                    const val = String(option.value ?? '');
+                    const selected = (form.getFieldValue('tags') ?? []).some((t: string) => t.toLowerCase() === val.toLowerCase());
+                    return (
+                      <span className="inline-flex w-full items-center gap-2">
+                        <Checkbox checked={selected} tabIndex={-1} />
+                        <Tag {...getTagColorProps('#4A90D9')} className="!m-0 !inline-flex !items-center !gap-1 !rounded-full !px-2 !py-0.5 !text-[0.6875rem]"><span className="font-semibold">#</span><span>{val}</span></Tag>
+                      </span>
+                    );
+                  }}
+                  tagRender={(props) => {
+                    const { value, closable, onClose } = props;
+                    const tag = String(value ?? '').trim().slice(0, 15);
+                    if (!tag) return <></>;
+                    return (
+                      <Tag
+                        {...getTagColorProps('#4A90D9')}
+                        closable={closable}
+                        onClose={onClose}
+                        className="!m-0.5 !inline-flex !items-center !gap-1 !rounded-full !px-2 !py-0.5 !text-[0.6875rem]"
+                      >
+                        <span className="font-semibold">#</span>
+                        <span>{tag}</span>
+                      </Tag>
+                    );
+                  }}
+                  onChange={(vals: string[]) => {
+                    const current = (form.getFieldValue('tags') ?? []) as string[];
+                    const normalized = vals
+                      .map((v) => String(v).trim().slice(0, 15).trim())
+                      .filter(Boolean);
+                    const next: string[] = [];
+                    const seen = new Set<string>();
+                    // keep existing tags in their original form if still present
+                    for (const t of current) {
+                      const k = t.toLowerCase();
+                      if (normalized.some((n) => n.toLowerCase() === k) && !seen.has(k)) {
+                        seen.add(k);
+                        next.push(t);
+                      }
+                    }
+                    // add genuinely new tags
+                    for (const n of normalized) {
+                      const k = n.toLowerCase();
+                      if (!seen.has(k) && next.length < 3) {
+                        seen.add(k);
+                        next.push(n);
+                      }
+                    }
+                    form.setFieldValue('tags', next);
+                  }}
+                />
+              </Form.Item>
             </div>
               </div>
-            <div className="md:h-full">
+            <div className="md:flex md:h-full md:flex-col md:justify-center">
               <Upload
                 accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml"
                 showUploadList={false}
@@ -948,16 +1024,7 @@ export default function RecipeFormPage() {
               <div className="mb-3"><span className="inline-flex items-center gap-2 text-sm font-semibold text-rasoi-role-text"><Clock size={16} className="text-violet-600 dark:text-violet-400" />Servings &amp; Time</span></div>
               <div className="space-y-0">
 
-              <div className="grid grid-cols-1 gap-x-3 gap-y-1 md:grid-cols-2 xl:grid-cols-5 [&_.ant-form-item]:!min-w-0 [&_.ant-form-item-control]:!min-w-0 [&_.ant-form-item-control-input]:!min-w-0 [&_.ant-form-item-control-input-content]:!min-w-0">
-                <Form.Item label="Yield" className="!mb-0">
-                  <InputNumber
-                    min={1}
-                    precision={0}
-                    value={yieldCount}
-                    onChange={(v) => setYieldCount(typeof v === 'number' ? v : 1)}
-                    className="!w-full"
-                  />
-                </Form.Item>
+              <div className="grid grid-cols-1 gap-x-3 gap-y-1 md:grid-cols-2 xl:grid-cols-4 [&_.ant-form-item]:!min-w-0 [&_.ant-form-item-control]:!min-w-0 [&_.ant-form-item-control-input]:!min-w-0 [&_.ant-form-item-control-input-content]:!min-w-0">
                 <Form.Item label="Servings" className="!mb-0">
                   <InputNumber
                     min={1}
@@ -965,7 +1032,7 @@ export default function RecipeFormPage() {
                     value={servings}
                     onChange={(v) => setServings(typeof v === 'number' ? v : 1)}
                     className="!w-full"
-                    addonAfter="per person"
+                    addonAfter="people"
                   />
                 </Form.Item>
                 <Form.Item label="Prep Time" className="!mb-0">
@@ -996,13 +1063,14 @@ export default function RecipeFormPage() {
                     addonAfter="min"
                   />
                 </Form.Item>
-                <Form.Item label={<span aria-hidden="true">&nbsp;</span>} colon={false} className="!mb-0 md:col-span-2 xl:col-span-1">
-                  <Alert
-                    type="warning"
-                    showIcon
-                    icon={<Clock size={14} />}
-                    className="!w-full !min-h-8 !items-center !py-0 !px-2.5"
-                    message={<span className="text-[0.8125rem] font-medium">Ready In: {formatDurationMinutes(prepTimeMinutes + cookTimeMinutes)}</span>}
+                <Form.Item label="Ready In" className="!mb-0">
+                  <InputNumber
+                    disabled
+                    readOnly
+                    controls={false}
+                    value={prepTimeMinutes + cookTimeMinutes}
+                    className="!w-full [&_.ant-input-number-input]:!text-sky-600 [&_.ant-input-number-input]:!font-medium dark:[&_.ant-input-number-input]:!text-sky-400 [&_.ant-input-number-group-addon]:!text-sky-600 dark:[&_.ant-input-number-group-addon]:!text-sky-400"
+                    addonAfter="min"
                   />
                 </Form.Item>
               </div>
@@ -1401,3 +1469,4 @@ export default function RecipeFormPage() {
     </div>
   );
 }
+

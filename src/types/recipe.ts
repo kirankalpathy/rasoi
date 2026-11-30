@@ -90,12 +90,12 @@ export interface Recipe {
   imageDataUrl?: string;
   favourite: boolean;
   servings: number;
-  yieldCount: number;
   prepTimeMinutes: number;
   cookTimeMinutes: number;
   ingredients: Ingredient[];
   steps: RecipeStep[];
   servedWith: ServedWithItem[];
+  tags: string[];
   createdAt: string;
   updatedAt: string;
 }

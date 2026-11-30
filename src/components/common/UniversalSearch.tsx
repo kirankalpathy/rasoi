@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AutoComplete, Input } from 'antd';
-import { LibraryBig, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useI18n } from '../../i18n';
 import { useCookModeSettings } from '../../context/CookModeSettingsContext';
@@ -12,8 +12,8 @@ import type { Collection } from '../../types/collection';
 import { cn } from '../../utils/cn';
 import FoodLabelIndicator, { dietaryCategoryToFoodLabel } from '../common/FoodLabelIndicator';
 import { matchScore } from '../../utils/search';
-import RecipeImagePlaceholder from '../../components/common/RecipeImagePlaceholder';
 import RecipeTags from '../recipes/RecipeTags';
+import ImagePreview from '../common/ImagePreview';
 
 interface SearchOption {
   value: string;
@@ -23,6 +23,7 @@ interface SearchOption {
   course?: string;
   dietaryCategory?: string;
   skillLevel?: string;
+  tags: string[];
   imageDataUrl?: string | null;
   searchText: string;
 }
@@ -61,21 +62,22 @@ export default function UniversalSearch({ className }: UniversalSearchProps) {
       course: r.course || undefined,
       dietaryCategory: r.dietaryCategory || undefined,
       skillLevel: r.skillLevel || undefined,
+      tags: r.tags ?? [],
       imageDataUrl: r.imageDataUrl ?? null,
-      searchText: [r.name, r.cuisine, r.course, r.dietaryCategory, r.skillLevel, ...(r.ingredients ?? []).map((i) => i.ingredient)].filter(Boolean).join(' '),
+      searchText: [r.name, r.cuisine, r.course, r.dietaryCategory, r.skillLevel, ...(r.tags ?? []), ...(r.ingredients ?? []).map((i) => i.ingredient)].filter(Boolean).join(' '),
     }));
   }, [recipes]);
 
   const allCollectionOptions = useMemo(() => {
     return collections.map((c) => {
-      const preview = c.recipeIds.map((id) => recipes.find((r) => r.id === id)).find((r): r is Recipe => !!r);
+      const previewRecipes = c.recipeIds.map((id) => recipes.find((r) => r.id === id)).filter((r): r is Recipe => !!r).slice(0, 9);
       return {
         value: `collection:${c.id}`,
         path: `/collections/${c.id}`,
         label: c.name,
         description: c.description,
         recipeCount: c.recipeIds.length,
-        imageDataUrl: preview?.imageDataUrl ?? null,
+        mosaicItems: previewRecipes.map((r) => ({ src: r.imageDataUrl, name: r.name })),
         searchText: [c.name, c.description].filter(Boolean).join(' '),
       };
     });
@@ -117,18 +119,23 @@ export default function UniversalSearch({ className }: UniversalSearchProps) {
             value: o.value,
             label: (
               <div className="flex min-w-0 items-start gap-2 py-1.5">
-                <div className="mt-0.5 h-8 w-8 shrink-0 overflow-hidden rounded-full border border-rasoi-ink/10 bg-rasoi-ink/5 dark:border-white/10 dark:bg-white/5">
-                  {o.imageDataUrl ? <img draggable={false} src={o.imageDataUrl} alt="" className="h-full w-full object-cover" /> : <RecipeImagePlaceholder iconSize={14} name={o.label} />}
-                </div>
+                <ImagePreview
+                  className="mt-0.5 h-8 w-8"
+                  imageContainerClassName="rounded-lg border border-rasoi-ink/10 dark:border-white/10"
+                  placeholderIconSize={14}
+                  src={o.imageDataUrl}
+                  name={o.label}
+                  alt={o.label}
+                />
                 <div className="min-w-0 flex-1">
                   <div className="flex min-w-0 items-start gap-2">
                     {foodLabel ? <span className="mt-0.5 shrink-0"><FoodLabelIndicator state={foodLabel} size={14} /></span> : null}
                     <div className="min-w-0 whitespace-normal break-words text-sm font-medium leading-5 text-rasoi-role-text">{o.label}</div>
                   </div>
                   <RecipeTags
-                    recipe={{ dietaryCategory: o.dietaryCategory, course: o.course, cuisine: o.cuisine ?? '', skillLevel: o.skillLevel } as Recipe}
+                    recipe={{ dietaryCategory: o.dietaryCategory, course: o.course, cuisine: o.cuisine ?? '', skillLevel: o.skillLevel, tags: o.tags } as Recipe}
                     size="sm"
-                    className="mt-1 flex flex-wrap items-center gap-1"
+                    className="mt-1"
                   />
                 </div>
               </div>
@@ -144,9 +151,13 @@ export default function UniversalSearch({ className }: UniversalSearchProps) {
           value: o.value,
           label: (
             <div className="flex min-w-0 items-center gap-2 py-1.5">
-              <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-rasoi-ink/10 bg-rasoi-ink/5 dark:border-white/10 dark:bg-white/5">
-                {o.imageDataUrl ? <img draggable={false} src={o.imageDataUrl} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center text-rasoi-ink/30 dark:text-white/30"><LibraryBig size={14} /></div>}
-              </div>
+              <ImagePreview
+                className="h-8 w-8"
+                imageContainerClassName="rounded-lg border border-rasoi-ink/10 dark:border-white/10"
+                placeholderIconSize={14}
+                name={o.label}
+                mosaicItems={o.mosaicItems}
+              />
               <div className="min-w-0 flex-1 overflow-hidden">
                 <div className="truncate text-sm font-medium leading-5 text-rasoi-role-text">{o.label}</div>
                 <div className="truncate text-xs text-rasoi-ink/55 dark:text-white/50">{o.description || t('collections.recipeCount', { count: o.recipeCount })}</div>
