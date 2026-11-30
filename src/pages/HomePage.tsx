@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Tooltip } from 'antd';
-import { BookOpen, Globe, Heart, Minus, Plus, LibraryBig, UtensilsCrossed } from 'lucide-react';
+import { Button } from 'antd';
+import { BookOpen, Globe, Heart, LibraryBig, Plus, UtensilsCrossed } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader';
 import { useI18n } from '../i18n';
@@ -10,6 +10,7 @@ import { getRecentlyCookedRecipeIds, removeRecipeCooked } from '../services/cook
 import { subscribeDb } from '../services/dbEvents';
 import type { Recipe } from '../types/recipe';
 import RecipeImagePlaceholder from '../components/common/RecipeImagePlaceholder';
+import RemoveButton from '../components/common/RemoveButton';
 
 export default function HomePage() {
   const { t } = useI18n();
@@ -131,17 +132,9 @@ export default function HomePage() {
                   className="rasoi-card group cursor-pointer overflow-hidden text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-rasoi-lg"
                 >
                   <div className="relative h-36 overflow-hidden bg-rasoi-ink/[0.04] dark:bg-white/[0.04]">
-                    <Tooltip title={t('collections.remove')}>
-                      <button
-                        type="button"
-                        aria-label={t('collections.remove')}
-                        className="absolute right-2 top-2 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full bg-red-500 text-white shadow-sm transition hover:bg-red-600"
-                        onClick={(e) => { e.stopPropagation(); removeRecipeCooked(recipe.id); setCookRefresh((n) => n + 1); }}
-                        onKeyDown={(e) => e.stopPropagation()}
-                      >
-                        <Minus size={14} strokeWidth={2.5} />
-                      </button>
-                    </Tooltip>
+                    <div className="absolute right-2 top-2 z-10">
+                      <RemoveButton tooltip={t('home.recentlyCooked.remove')} onClick={() => { removeRecipeCooked(recipe.id); setCookRefresh((n) => n + 1); }} />
+                    </div>
                     {recipe.imageDataUrl ? <img src={recipe.imageDataUrl} alt={recipe.name} draggable={false} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" /> : <RecipeImagePlaceholder iconSize={34} name={recipe.name} />}
                   </div>
                   <div className="p-4">

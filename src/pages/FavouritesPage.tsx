@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from 'react';
-import { App, AutoComplete, Button, Empty, Input, Pagination, Segmented, Select } from 'antd';
-import { AlertTriangle, ArrowDownAZ, ArrowUpAZ, Heart, HeartCrack, LayoutGrid, List, RotateCcw, Search, Undo2 } from 'lucide-react';
+import { AutoComplete, Button, Empty, Input, Pagination, Segmented, Select } from 'antd';
+import { ArrowDownAZ, ArrowUpAZ, Heart, HeartCrack, LayoutGrid, List, RotateCcw, Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader';
 import CollectionCard from '../components/collections/CollectionCard';
@@ -12,7 +12,7 @@ import { useI18n } from '../i18n';
 import { useViewMode } from '../hooks/useViewMode';
 import { PAGE_SIZE_OPTIONS, usePageSize } from '../hooks/usePageSize';
 import { subscribeDb } from '../services/dbEvents';
-import { deleteRecipe, loadRecipes, restoreRecipe, toggleFavourite } from '../services/recipes';
+import { loadRecipes, toggleFavourite } from '../services/recipes';
 import { loadCollections, toggleCollectionFavourite } from '../services/collections';
 import { useCookModeSettings } from '../context/CookModeSettingsContext';
 import FoodLabelIndicator, { dietaryCategoryToFoodLabel } from '../components/common/FoodLabelIndicator';
@@ -29,7 +29,6 @@ export default function FavouritesPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { modal } = App.useApp();
   const { settings: cookSettings } = useCookModeSettings();
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
@@ -158,23 +157,6 @@ export default function FavouritesPage() {
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not update favourite.'); }
   };
 
-  const handleDelete = (recipe: Recipe) => {
-    modal.confirm({
-      title: <span className="text-red-500">{t('recipes.deleteConfirm.title', { recipe: recipe.name })}</span>,
-      icon: <AlertTriangle size={20} className="mr-2 text-red-500" />,
-      content: <div className="text-sm text-rasoi-role-text">{t('recipes.deleteConfirm.body', { recipe: recipe.name })}</div>,
-      okText: t('common.proceed'), cancelText: t('common.cancel'), okButtonProps: { danger: true }, centered: true,
-      onOk: async () => {
-        try {
-          await deleteRecipe(recipe.id);
-          toast.success(t('recipes.deleted', { recipe: recipe.name }), {
-            action: { label: t('common.undo'), icon: <Undo2 size={14} />, onClick: () => { void (async () => { try { await restoreRecipe(recipe); toast.success(t('recipes.restored', { recipe: recipe.name })); void refresh(); } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not restore recipe.'); } })(); } },
-          });
-          void refresh();
-        } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not delete recipe.'); }
-      },
-    });
-  };
 
   const handleToggleCollectionFavourite = async (collection: Collection) => {
     try {
@@ -302,8 +284,6 @@ export default function FavouritesPage() {
                       recipe={recipe}
                       position={(recipeCurrentPage - 1) * pageSize + idx + 1}
                       onOpen={(r) => navigate(`/recipes/${r.id}`)}
-                      onEdit={(r) => navigate(`/recipes/${r.id}/edit`)}
-                      onDelete={handleDelete}
                       onToggleFavourite={(r) => void handleToggleFavourite(r)}
                       onMoveUp={canReorderRecipes ? () => { const prev = pagedRecipes[idx - 1]; if (prev) { const next = moveInOrder(getRecipeOrder(), recipes.map((r) => r.id), recipe.id, prev.id); setRecipeOrder(next); setRecipes((p) => applyRecipeOrder(p, next)); } } : undefined}
                       onMoveDown={canReorderRecipes ? () => { const nextR = pagedRecipes[idx + 1]; if (nextR) { const next = moveInOrder(getRecipeOrder(), recipes.map((r) => r.id), recipe.id, nextR.id); setRecipeOrder(next); setRecipes((p) => applyRecipeOrder(p, next)); } } : undefined}
@@ -320,8 +300,6 @@ export default function FavouritesPage() {
                         recipe={recipe}
                         position={(recipeCurrentPage - 1) * pageSize + idx + 1}
                         onOpen={(r) => navigate(`/recipes/${r.id}`)}
-                        onEdit={(r) => navigate(`/recipes/${r.id}/edit`)}
-                        onDelete={handleDelete}
                         onToggleFavourite={(r) => void handleToggleFavourite(r)}
                         onMoveLeft={canReorderRecipes ? () => { const prev = pagedRecipes[idx - 1]; if (prev) { const next = moveInOrder(getRecipeOrder(), recipes.map((r) => r.id), recipe.id, prev.id); setRecipeOrder(next); setRecipes((p) => applyRecipeOrder(p, next)); } } : undefined}
                         onMoveRight={canReorderRecipes ? () => { const nextR = pagedRecipes[idx + 1]; if (nextR) { const next = moveInOrder(getRecipeOrder(), recipes.map((r) => r.id), recipe.id, nextR.id); setRecipeOrder(next); setRecipes((p) => applyRecipeOrder(p, next)); } } : undefined}

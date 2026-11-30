@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { App, Button, Checkbox, Empty, Input, Modal } from 'antd';
+import { App, Button, Checkbox, Empty, Form, Input, Modal } from 'antd';
 import { BookPlus, Heart, HeartCrack, Plus, Search, LibraryBig } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader';
+import EditButton from '../components/common/EditButton';
+import DeleteButton from '../components/common/DeleteButton';
 import RecipeCollection from '../components/recipes/RecipeCollection';
 import RecipeImagePlaceholder from '../components/common/RecipeImagePlaceholder';
 import RecipeTags from '../components/recipes/RecipeTags';
 import FoodLabelIndicator, { dietaryCategoryToFoodLabel } from '../components/common/FoodLabelIndicator';
 import { useI18n } from '../i18n';
 import { useToast } from '../components/common/toast/ToastProvider';
+import { useCookModeSettings } from '../context/CookModeSettingsContext';
 import { subscribeDb } from '../services/dbEvents';
-import { addRecipesToCollection, getCollection, removeRecipeFromCollection, updateCollection } from '../services/collections';
+import { addRecipesToCollection, deleteCollection, getCollection, removeRecipeFromCollection, updateCollection } from '../services/collections';
 import { loadRecipes, toggleFavourite } from '../services/recipes';
 import type { Collection } from '../types/collection';
 import type { Recipe } from '../types/recipe';
@@ -27,6 +30,11 @@ export default function CollectionDetailPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [addSearch, setAddSearch] = useState('');
   const [selectedToAdd, setSelectedToAdd] = useState<string[]>([]);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editSaving, setEditSaving] = useState(false);
+  const [editForm] = Form.useForm<{ name: string; description?: string }>();
+  const { settings: cookSettings } = useCookModeSettings();
+  const vegOnly = !!cookSettings.vegOnly;
 
   const refresh = useCallback(async () => {
     if (!id) return;
@@ -129,6 +137,50 @@ export default function CollectionDetailPage() {
     }
   };
 
+  const openEdit = () => {
+    if (!collection) return;
+    editForm.setFieldsValue({ name: collection.name, description: collection.description ?? '' });
+    setEditOpen(true);
+  };
+
+  const handleEditSave = async () => {
+    if (!collection) return;
+    try {
+      const vals = await editForm.validateFields();
+      setEditSaving(true);
+      await updateCollection(collection.id, { name: vals.name.trim(), description: vals.description?.trim() ?? '', recipeIds: collection.recipeIds, favourite: collection.favourite });
+      toast.success(t('collections.updated', { name: vals.name.trim() }));
+      setEditOpen(false);
+      void refresh();
+    } catch (e) {
+      if (e && typeof e === 'object' && 'errorFields' in e) return;
+      toast.error(e instanceof Error ? e.message : t('collections.saveFailed', { name: collection.name }));
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
+  const handleDeleteCollection = () => {
+    if (!collection) return;
+    modal.confirm({
+      title: t('collections.deleteTitle'),
+      content: t('collections.deleteConfirm', { name: collection.name }),
+      okText: t('common.delete'),
+      okButtonProps: { danger: true },
+      cancelText: t('common.cancel'),
+      centered: true,
+      onOk: async () => {
+        try {
+          await deleteCollection(collection.id);
+          toast.success(t('collections.deleted', { name: collection.name }));
+          navigate('/collections');
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : t('collections.deleteFailed', { name: collection.name }));
+        }
+      },
+    });
+  };
+
   if (!loading && !collection) {
     return (
       <div className="space-y-5">
@@ -145,9 +197,13 @@ export default function CollectionDetailPage() {
         title={collection?.name ?? '...'}
         description={collection?.description || t('collections.noDescription')}
         actions={(
-          <Button type="primary" icon={<Plus size={16} />} onClick={() => setAddOpen(true)}>
-            {t('collections.addRecipesToCollection')}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button type="primary" icon={<Plus size={16} />} onClick={() => setAddOpen(true)}>
+              {t('collections.addRecipesToCollection')}
+            </Button>
+            <EditButton type="default" size="middle" iconSize={16} onClick={openEdit} />
+            <DeleteButton type="default" size="middle" iconSize={16} onClick={handleDeleteCollection} />
+          </div>
         )}
       />
 
@@ -199,12 +255,14 @@ export default function CollectionDetailPage() {
             ) : availableToAdd.map((r) => {
               const selected = selectedToAdd.includes(r.id);
               const foodLabel = dietaryCategoryToFoodLabel(r.dietaryCategory);
+              const vegBlocked = vegOnly && foodLabel !== 'veg';
               return (
                 <button
                   key={r.id}
                   type="button"
-                  onClick={() => setSelectedToAdd((prev) => selected ? prev.filter((x) => x !== r.id) : [...prev, r.id])}
-                  className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left transition ${selected ? 'border-rasoi-primary bg-rasoi-primary/[0.06]' : 'border-rasoi-ink/10 hover:border-rasoi-primary/30 dark:border-white/10'}`}
+                  disabled={vegBlocked}
+                  onClick={() => !vegBlocked && setSelectedToAdd((prev) => selected ? prev.filter((x) => x !== r.id) : [...prev, r.id])}
+                  className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left transition ${vegBlocked ? 'cursor-not-allowed border-rasoi-ink/10 opacity-45 dark:border-white/10' : selected ? 'border-rasoi-primary bg-rasoi-primary/[0.06]' : 'border-rasoi-ink/10 hover:border-rasoi-primary/30 dark:border-white/10'}`}
                 >
                   <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-rasoi-ink/5 dark:bg-white/5">
                     {r.imageDataUrl ? <img draggable={false} src={r.imageDataUrl} alt="" className="h-full w-full object-cover" /> : <RecipeImagePlaceholder iconSize={20} name={r.name} />}
@@ -216,12 +274,33 @@ export default function CollectionDetailPage() {
                     </div>
                     <RecipeTags recipe={r} size="sm" className="mt-1 flex flex-wrap items-center gap-1" />
                   </div>
-                  <Checkbox checked={selected} className="pointer-events-none" />
+                  <Checkbox checked={selected} disabled={vegBlocked} className="pointer-events-none" />
                 </button>
               );
             })}
           </div>
         </div>
+      </Modal>
+
+      <Modal
+        open={editOpen}
+        title={t('collections.edit')}
+        onCancel={() => setEditOpen(false)}
+        onOk={() => void handleEditSave()}
+        okText={t('common.save')}
+        cancelText={t('common.cancel')}
+        confirmLoading={editSaving}
+        centered
+        destroyOnClose
+      >
+        <Form form={editForm} layout="vertical" className="mt-4">
+          <Form.Item name="name" label={t('collections.name')} rules={[{ required: true, message: t('collections.nameRequired') }]}>
+            <Input maxLength={80} />
+          </Form.Item>
+          <Form.Item name="description" label={t('collections.description')}>
+            <Input.TextArea rows={3} maxLength={240} />
+          </Form.Item>
+        </Form>
       </Modal>
     </div>
   );

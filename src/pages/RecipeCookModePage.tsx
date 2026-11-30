@@ -1,7 +1,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App, Tooltip } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
-import { AArrowDown, AArrowUp, Check, ChefHat, ChevronLeft, ChevronRight, Coffee, CookingPot, ListChecks, LogOut, Moon, PartyPopper, Play, Star, Sun } from 'lucide-react';
+import {
+  AArrowDown,
+  AArrowUp,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Coffee,
+  CookingPot,
+  ListChecks,
+  LogOut,
+  Minus,
+  Moon,
+  PartyPopper,
+  Play,
+  Plus,
+  RotateCcw,
+  Star,
+  Sun,
+  Users,
+} from 'lucide-react';
 import { getRecipe } from '../services/recipes';
 import type { Recipe } from '../types/recipe';
 import { MEASURE_OPTIONS } from '../config/recipeConfig';
@@ -14,6 +34,7 @@ import { loadCookModeSettings, saveCookModeSettings } from '../services/cookMode
 import { recordRecipeCooked } from '../services/cookHistory';
 import { useCookModeSettings } from '../context/CookModeSettingsContext';
 import RecipeImagePlaceholder from '../components/common/RecipeImagePlaceholder';
+import StatCard from '../components/common/StatCard';
 
 type Phase = 'intro' | 'ingredients' | 'steps' | 'complete';
 
@@ -47,6 +68,11 @@ function formatElapsedLong(ms: number): string {
   return parts.join(' ');
 }
 
+function formatQty(n: number): string {
+  const r = Math.round(n * 100) / 100;
+  return Number.isInteger(r) ? String(r) : String(r).replace(/\.?0+$/, '');
+}
+
 export default function RecipeCookModePage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -70,6 +96,8 @@ export default function RecipeCookModePage() {
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [endedAt, setEndedAt] = useState<number | null>(null);
   const [cookFontScale, setCookFontScale] = useState(initialCookSettings.fontScale);
+  const [displayServings, setDisplayServings] = useState<number>(1);
+  const [isExiting, setIsExiting] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -88,7 +116,9 @@ export default function RecipeCookModePage() {
         if (alive) setLoading(false);
       }
     })();
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+    };
   }, [id]);
 
   useEffect(() => {
@@ -101,9 +131,13 @@ export default function RecipeCookModePage() {
   }, []);
 
   useEffect(() => {
-    const t = window.setInterval(() => setNow(new Date()), 1000);
-    return () => window.clearInterval(t);
+    const timer = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (recipe) setDisplayServings(Math.max(1, recipe.servings || 1));
+  }, [recipe?.id, recipe?.servings]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -133,22 +167,33 @@ export default function RecipeCookModePage() {
         if (!stayAwake || document.visibilityState !== 'visible' || !nav.wakeLock?.request) return;
         if (wakeLockRef.current) return;
         const sentinel = await nav.wakeLock.request('screen');
-        if (cancelled) { await sentinel.release().catch(() => {}); return; }
+        if (cancelled) {
+          await sentinel.release().catch(() => {});
+          return;
+        }
         wakeLockRef.current = sentinel;
-        sentinel.addEventListener?.('release', () => { if (wakeLockRef.current === sentinel) wakeLockRef.current = null; });
+        sentinel.addEventListener?.('release', () => {
+          if (wakeLockRef.current === sentinel) wakeLockRef.current = null;
+        });
       } catch {
         // Wake lock unsupported or denied; ignore gracefully.
       }
     };
     const releaseWakeLock = async () => {
-      try { await wakeLockRef.current?.release?.(); } catch { /* ignore */ }
+      try {
+        await wakeLockRef.current?.release?.();
+      } catch {
+        /* ignore */
+      }
       wakeLockRef.current = null;
     };
 
     if (stayAwake) void requestWakeLock();
     else void releaseWakeLock();
 
-    const onVisibility = () => { if (stayAwake && document.visibilityState === 'visible') void requestWakeLock(); };
+    const onVisibility = () => {
+      if (stayAwake && document.visibilityState === 'visible') void requestWakeLock();
+    };
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       cancelled = true;
@@ -160,7 +205,10 @@ export default function RecipeCookModePage() {
   useEffect(() => {
     const root = document.documentElement;
     if (baseTextScaleRef.current == null) {
-      baseTextScaleRef.current = root.style.getPropertyValue('--rasoi-text-scale') || getComputedStyle(root).getPropertyValue('--rasoi-text-scale') || '1.06';
+      baseTextScaleRef.current =
+        root.style.getPropertyValue('--rasoi-text-scale') ||
+        getComputedStyle(root).getPropertyValue('--rasoi-text-scale') ||
+        '1.06';
     }
     const base = parseFloat(baseTextScaleRef.current) || 1.06;
     root.style.setProperty('--rasoi-text-scale', String(base * cookFontScale));
@@ -178,12 +226,16 @@ export default function RecipeCookModePage() {
     () => ingredients.length === 0 || ingredients.every((_, i) => checked[i]),
     [ingredients, checked],
   );
-  const mainIndices = useMemo(() => ingredients.map((r, i) => (r.isMainIngredient ? i : -1)).filter((i) => i >= 0), [ingredients]);
+  const mainIndices = useMemo(
+    () => ingredients.map((r, i) => (r.isMainIngredient ? i : -1)).filter((i) => i >= 0),
+    [ingredients],
+  );
   const allMainChecked = useMemo(
-    () => mainIndices.length === 0 ? allChecked : mainIndices.every((i) => checked[i]),
+    () => (mainIndices.length === 0 ? allChecked : mainIndices.every((i) => checked[i])),
     [mainIndices, allChecked, checked],
   );
   const canProceed = allMainChecked;
+  const checkedCount = useMemo(() => ingredients.filter((_, i) => checked[i]).length, [ingredients, checked]);
 
   const goPhase = useCallback((next: Phase) => {
     setAnimKey((k) => k + 1);
@@ -195,11 +247,15 @@ export default function RecipeCookModePage() {
   }, [id]);
 
   const closeCookMode = useCallback(() => {
-    setCookModeActive(false);
-    exitFullscreen();
-    if (id) navigate(`/recipes/${id}`);
-    else navigate('/recipes');
-  }, [id, navigate]);
+    if (isExiting) return;
+    setIsExiting(true);
+    window.setTimeout(() => {
+      setCookModeActive(false);
+      exitFullscreen();
+      if (id) navigate(`/recipes/${id}`);
+      else navigate('/recipes');
+    }, 220);
+  }, [id, navigate, isExiting]);
 
   const requestExit = useCallback(() => {
     modal.confirm({
@@ -214,12 +270,19 @@ export default function RecipeCookModePage() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); requestExit(); return; }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        requestExit();
+        return;
+      }
       if (phase !== 'steps') return;
       if (e.key === 'ArrowRight' || e.key === 'Enter') {
         e.preventDefault();
         setStepIndex((i) => {
-          if (i < steps.length - 1) { setAnimKey((k) => k + 1); return i + 1; }
+          if (i < steps.length - 1) {
+            setAnimKey((k) => k + 1);
+            return i + 1;
+          }
           setAnimKey((k) => k + 1);
           setPhase('complete');
           setEndedAt((prev) => prev ?? Date.now());
@@ -230,7 +293,10 @@ export default function RecipeCookModePage() {
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
         setStepIndex((i) => {
-          if (i > 0) { setAnimKey((k) => k + 1); return i - 1; }
+          if (i > 0) {
+            setAnimKey((k) => k + 1);
+            return i - 1;
+          }
           setAnimKey((k) => k + 1);
           setPhase(ingredients.length > 0 ? 'ingredients' : 'intro');
           return i;
@@ -239,7 +305,7 @@ export default function RecipeCookModePage() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [phase, steps.length, ingredients.length, requestExit]);
+  }, [phase, steps.length, ingredients.length, requestExit, id]);
 
   const toggleIngredient = (idx: number) => {
     setChecked((prev) => ({ ...prev, [idx]: !prev[idx] }));
@@ -262,13 +328,20 @@ export default function RecipeCookModePage() {
   };
 
   const progress = steps.length > 0 ? ((stepIndex + 1) / steps.length) * 100 : 0;
+  const baseServings = Math.max(1, recipe?.servings || 1);
+
+  const shellClass = 'cook-root h-dvh overflow-hidden bg-[#FFF9F2] text-rasoi-ink dark:bg-[#171210] dark:text-[#F5F1EA]';
+  const surfaceClass =
+    'rounded-2xl border border-rasoi-ink/10 bg-white/80 dark:border-white/10 dark:bg-white/[0.04]';
+  const mutedText = 'text-rasoi-ink/62 dark:text-white/62';
+  const subtleText = 'text-rasoi-ink/48 dark:text-white/48';
 
   if (loading) {
     return (
-      <div className="cook-root grid min-h-screen place-items-center bg-[#FAF6F0] text-rasoi-ink dark:bg-[#14100E] dark:text-white">
-        <div className="cook-fade-up text-center">
-          <CookingPot size={56} className="mx-auto mb-4 animate-pulse text-rasoi-primary dark:text-rasoi-primary-hover" />
-          <p className="text-lg text-rasoi-ink/60 dark:text-white/70">{t('cookMode.loading')}</p>
+      <div className={cn(shellClass, 'grid place-items-center px-6', isExiting ? 'cook-exit' : 'cook-enter')}>
+        <div className="text-center">
+          <CookingPot size={40} className="mx-auto mb-3 text-rasoi-primary/80 dark:text-rasoi-primary-hover/80" />
+          <p className={cn('text-base', mutedText)}>{t('cookMode.loading')}</p>
         </div>
         <CookStyles />
       </div>
@@ -277,10 +350,12 @@ export default function RecipeCookModePage() {
 
   if (error || !recipe) {
     return (
-      <div className="cook-root grid min-h-screen place-items-center bg-[#FAF6F0] p-6 text-rasoi-ink dark:bg-[#14100E] dark:text-white">
-        <div className="text-center">
-          <p className="mb-4 text-lg text-red-600 dark:text-red-300">{error ?? t('cookMode.notFound', { recipe: recipe?.name ?? id ?? '' })}</p>
-          <button onClick={closeCookMode} className="cook-btn-primary px-6 py-3">{t('cookMode.backToRecipe')}</button>
+      <div className={cn(shellClass, 'grid place-items-center px-6', isExiting ? 'cook-exit' : 'cook-enter')}>
+        <div className="max-w-sm text-center">
+          <p className="mb-4 text-base text-red-600 dark:text-red-300">{error ?? t('cookMode.notFound', { recipe: recipe?.name ?? id ?? '' })}</p>
+          <button onClick={closeCookMode} className="cook-btn-primary px-5 py-2.5">
+            {t('cookMode.backToRecipe')}
+          </button>
         </div>
         <CookStyles />
       </div>
@@ -288,293 +363,438 @@ export default function RecipeCookModePage() {
   }
 
   return (
-    <div className="cook-root relative min-h-screen overflow-x-hidden bg-[#FAF6F0] text-rasoi-ink dark:bg-[#14100E] dark:text-white">
-      <div className="pointer-events-none fixed inset-0 cook-bg" />
-      <div className="pointer-events-none fixed -left-32 -top-32 h-96 w-96 rounded-full bg-rasoi-primary/10 blur-3xl dark:bg-rasoi-primary/10" />
-      <div className="pointer-events-none fixed -bottom-32 -right-32 h-[28rem] w-[28rem] rounded-full bg-amber-400/10 blur-3xl dark:bg-amber-400/10" />
-
-      {(phase === 'ingredients' || phase === 'steps') && (
-        <div className="fixed left-1/2 top-4 z-50 max-w-[calc(100%-20rem)] -translate-x-1/2 text-center sm:top-6 sm:max-w-[calc(100%-28rem)]">
-          <img src="/rasoi-wordmark-color.svg" alt="Rasoi" className="mx-auto mb-1 h-6 w-auto dark:hidden sm:h-8" />
-          <img src="/rasoi-wordmark-inverse.svg" alt="Rasoi" className="mx-auto mb-1 hidden h-6 w-auto dark:block sm:h-8" />
-          <p className="truncate text-base font-semibold sm:text-lg">
-            <span className="bg-gradient-to-r from-[var(--rasoi-primary)] via-rasoi-ink to-rasoi-primary bg-clip-text text-transparent dark:from-[#FFF8EE] dark:via-rasoi-primary dark:to-[#FFE3A3]">{recipe.name}</span>
-          </p>
-        </div>
-      )}
-
-      <div className="fixed left-4 top-4 z-50 flex items-center gap-2 sm:left-6 sm:top-6">
-        <div className="inline-flex items-center rounded-full border border-rasoi-ink/10 bg-white/70 px-3 py-2 text-sm font-medium tabular-nums text-rasoi-ink backdrop-blur-md dark:border-white/15 dark:bg-white/10 dark:text-white">
-          {now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-        </div>
-        {startedAt != null && (
-          <div className={cn(
-            'inline-flex items-center gap-2 rounded-full border bg-red-500/10 px-3 py-2 text-sm font-semibold tabular-nums text-red-600 backdrop-blur-md dark:text-red-400',
-            endedAt == null ? 'cook-recording border-red-500/40' : 'border-red-500/20',
-          )}>
-            <span className="relative flex h-2.5 w-2.5">
-              {endedAt == null && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75" />}
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500" />
-            </span>
-            {formatElapsedMMSS((endedAt ?? now.getTime()) - startedAt)}
-          </div>
-        )}
-      </div>
-
-      <div className="fixed right-4 top-4 z-50 sm:right-6 sm:top-6">
-        <button
-          onClick={requestExit}
-          className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/15 px-4 py-2 text-sm font-medium text-amber-700 backdrop-blur-md transition hover:bg-amber-500/25 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-200 dark:hover:bg-amber-400/25"
-        >
-          <LogOut size={16} /> {t('cookMode.exit')}
-        </button>
-      </div>
-
-      <div className="fixed bottom-4 left-4 z-50 flex items-center gap-2 sm:bottom-6 sm:left-6">
-        <Tooltip title={stayAwake ? t('cookMode.stayAwakeOn') : t('cookMode.stayAwakeOff')}>
-          <button
-            onClick={() => setStayAwake((v) => !v)}
-            aria-label={stayAwake ? t('cookMode.disableStayAwake') : t('cookMode.enableStayAwake')}
-            className={cn(
-              'inline-flex h-10 w-10 items-center justify-center rounded-full border backdrop-blur-md transition',
-              stayAwake
-                ? 'border-rasoi-primary/30 bg-rasoi-primary/15 text-rasoi-primary hover:bg-rasoi-primary/20 dark:border-rasoi-primary/30 dark:bg-rasoi-primary/15 dark:text-rasoi-primary dark:hover:bg-rasoi-primary/20'
-                : 'border-rasoi-ink/10 bg-white/70 text-rasoi-ink/70 hover:bg-white dark:border-white/15 dark:bg-white/10 dark:text-white/70 dark:hover:bg-white/20',
-            )}
-          >
-            <Coffee size={18} />
-          </button>
-        </Tooltip>
-        <Tooltip title={cookTheme === 'dark' ? t('cookMode.switchToLight') : t('cookMode.switchToDark')}>
-          <button
-            onClick={() => setCookTheme((v) => (v === 'dark' ? 'light' : 'dark'))}
-            aria-label={cookTheme === 'dark' ? t('cookMode.switchToLight') : t('cookMode.switchToDark')}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-rasoi-ink/10 bg-white/70 text-rasoi-ink backdrop-blur-md transition hover:bg-white dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/20"
-          >
-            {cookTheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-          </button>
-        </Tooltip>
-        <Tooltip title={t('cookMode.decreaseFont')}>
-          <span className="inline-flex">
-            <button
-              onClick={() => setCookFontScale((v) => Math.max(0.85, +(v - 0.1).toFixed(2)))}
-              aria-label={t('cookMode.decreaseFont')}
-              disabled={cookFontScale <= 0.85}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-rasoi-ink/10 bg-white/70 text-rasoi-ink backdrop-blur-md transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/20"
-            >
-              <AArrowDown size={18} />
-            </button>
-          </span>
-        </Tooltip>
-        <Tooltip title={t('cookMode.increaseFont')}>
-          <span className="inline-flex">
-            <button
-              onClick={() => setCookFontScale((v) => Math.min(1.4, +(v + 0.1).toFixed(2)))}
-              aria-label={t('cookMode.increaseFont')}
-              disabled={cookFontScale >= 1.4}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-rasoi-ink/10 bg-white/70 text-rasoi-ink backdrop-blur-md transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/20"
-            >
-              <AArrowUp size={18} />
-            </button>
-          </span>
-        </Tooltip>
-      </div>
-
-      <main className="relative z-10 mx-auto flex h-screen max-w-6xl flex-col overflow-hidden px-4 py-20 sm:px-8 sm:py-24">
-        {phase === 'intro' && (
-          <div key={`intro-${animKey}`} className="cook-fade-up flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-6 pt-4 pb-10 text-center sm:px-10">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-rasoi-primary/20 bg-rasoi-primary/10 px-4 py-1.5 text-sm font-medium text-rasoi-primary dark:border-rasoi-primary/30 dark:bg-rasoi-primary/10 dark:text-rasoi-primary">
-              <ChefHat size={16} /> {t('cookMode.badge')}
-            </div>
-
-            <div className="cook-float mb-5 shrink overflow-hidden rounded-[2rem] border border-rasoi-ink/10 shadow-2xl shadow-rasoi-ink/10 dark:border-white/10 dark:shadow-black/30">
-              {recipe.imageDataUrl ? (
-                <img draggable={false} src={recipe.imageDataUrl} alt={recipe.name} className="h-[clamp(96px,22vh,220px)] w-[clamp(96px,22vh,220px)] object-cover object-center sm:h-[clamp(120px,28vh,280px)] sm:w-[clamp(120px,28vh,280px)]" />
-              ) : (
-                <div className="h-[clamp(96px,22vh,220px)] w-[clamp(96px,22vh,220px)] sm:h-[clamp(120px,28vh,280px)] sm:w-[clamp(120px,28vh,280px)]">
-                  <RecipeImagePlaceholder iconSize={56} name={recipe?.name} />
+    <div className={cn(shellClass, isExiting ? 'cook-exit' : 'cook-enter')}>
+      <div className="mx-auto flex h-full max-w-5xl flex-col px-4 py-4 sm:px-6 sm:py-6">
+        <header className="sticky top-0 z-30 -mx-4 mb-4 border-b border-rasoi-ink/8 bg-[#FFF9F2]/92 px-4 py-3 backdrop-blur dark:border-white/8 dark:bg-[#171210]/92 sm:-mx-6 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <div className="inline-flex items-center rounded-full border border-rasoi-ink/10 bg-white/70 px-3 py-1.5 text-sm tabular-nums text-rasoi-ink/75 dark:border-white/10 dark:bg-white/[0.04] dark:text-white/75">
+                {now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+              </div>
+              {startedAt != null && (
+                <div
+                  className={cn(
+                    'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium tabular-nums',
+                    endedAt == null
+                      ? 'border-red-500/25 bg-red-500/8 text-red-700 dark:text-red-300'
+                      : 'border-rasoi-ink/10 bg-white/70 text-rasoi-ink/70 dark:border-white/10 dark:bg-white/[0.04] dark:text-white/70',
+                  )}
+                >
+                  <span className={cn('h-2 w-2 rounded-full', endedAt == null ? 'bg-red-500' : 'bg-rasoi-ink/35 dark:bg-white/35')} />
+                  {formatElapsedMMSS((endedAt ?? now.getTime()) - startedAt)}
                 </div>
               )}
             </div>
 
-            <p className="mb-2 text-xs font-medium uppercase tracking-[0.25em] text-rasoi-primary/80 dark:text-rasoi-primary/80 sm:text-sm">{t('cookMode.letsCook')}</p>
-            <h1 className="max-w-4xl text-3xl font-bold leading-tight sm:text-5xl md:text-6xl">
-              <span className="bg-gradient-to-r from-[var(--rasoi-primary)] via-rasoi-ink to-rasoi-primary bg-clip-text text-transparent dark:from-[#FFF8EE] dark:via-rasoi-primary dark:to-[#FFE3A3]">{recipe.name}</span>
-            </h1>
-            <p className="mt-3 max-w-2xl text-sm text-rasoi-ink/60 dark:text-white/60 sm:text-lg">
-              {t('cookMode.introDescription')}
-            </p>
-
-            <button
-              onClick={() => { requestFullscreen(); setStartedAt(Date.now()); setEndedAt(null); goPhase(ingredients.length > 0 ? 'ingredients' : 'steps'); }}
-              className="cook-btn-primary cook-pulse mt-6 inline-flex items-center gap-3 px-8 py-4 text-lg"
-            >
-              <Play size={20} fill="currentColor" /> {t('cookMode.getStarted')}
-            </button>
-            <p className="mt-3 max-w-2xl text-xs text-rasoi-ink/45 dark:text-white/45 sm:text-sm">
-              {t('cookMode.timerNote')}
-            </p>
-          </div>
-        )}
-
-        {phase === 'ingredients' && (
-          <div key={`ingredients-${animKey}`} className="cook-fade-up flex min-h-0 flex-1 flex-col">
-            <div className="mb-6 shrink-0 text-center">
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-amber-600/20 bg-amber-500/10 px-4 py-1.5 text-sm font-medium text-amber-700 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-200">
-                <ListChecks size={16} /> {t('cookMode.ingredientsChecklist')}
-              </div>
-              <h2 className="text-2xl font-bold sm:text-3xl md:text-4xl">{t('cookMode.ingredientsPrompt')}</h2>
-              <p className="mt-3 text-rasoi-ink/60 dark:text-white/60">{t('cookMode.ingredientsHint')}</p>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <Tooltip title={stayAwake ? t('cookMode.stayAwakeOn') : t('cookMode.stayAwakeOff')}>
+                <button
+                  onClick={() => setStayAwake((v) => !v)}
+                  aria-label={stayAwake ? t('cookMode.disableStayAwake') : t('cookMode.enableStayAwake')}
+                  className={cn('cook-icon-btn', stayAwake && 'cook-icon-btn-active')}
+                >
+                  <Coffee size={18} />
+                </button>
+              </Tooltip>
+              <Tooltip title={cookTheme === 'dark' ? t('cookMode.switchToLight') : t('cookMode.switchToDark')}>
+                <button
+                  onClick={() => setCookTheme((v) => (v === 'dark' ? 'light' : 'dark'))}
+                  aria-label={cookTheme === 'dark' ? t('cookMode.switchToLight') : t('cookMode.switchToDark')}
+                  className="cook-icon-btn"
+                >
+                  {cookTheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+                </button>
+              </Tooltip>
+              <Tooltip title={t('cookMode.decreaseFont')}>
+                <span className="inline-flex">
+                  <button
+                    onClick={() => setCookFontScale((v) => Math.max(0.85, +(v - 0.1).toFixed(2)))}
+                    aria-label={t('cookMode.decreaseFont')}
+                    disabled={cookFontScale <= 0.85}
+                    className="cook-icon-btn"
+                  >
+                    <AArrowDown size={18} />
+                  </button>
+                </span>
+              </Tooltip>
+              <Tooltip title={t('cookMode.increaseFont')}>
+                <span className="inline-flex">
+                  <button
+                    onClick={() => setCookFontScale((v) => Math.min(1.4, +(v + 0.1).toFixed(2)))}
+                    aria-label={t('cookMode.increaseFont')}
+                    disabled={cookFontScale >= 1.4}
+                    className="cook-icon-btn"
+                  >
+                    <AArrowUp size={18} />
+                  </button>
+                </span>
+              </Tooltip>
+              <button
+                onClick={requestExit}
+                className="inline-flex items-center gap-2 rounded-full border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm font-medium text-red-700 transition hover:bg-red-500/15 dark:border-red-400/25 dark:bg-red-400/10 dark:text-red-300 dark:hover:bg-red-400/15"
+              >
+                <LogOut size={16} /> {t('cookMode.exit')}
+              </button>
             </div>
+          </div>
 
-            <div className="mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-y-auto pr-1">
-              <label className="mb-3 inline-flex cursor-pointer items-center gap-2 text-sm text-rasoi-ink/70 dark:text-white/70">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 accent-rasoi-success-accent"
-                  checked={ingredients.length > 0 && allChecked}
-                  onChange={(e) => {
-                    const on = e.target.checked;
-                    setChecked((prev) => {
-                      const next: Record<number, boolean> = { ...prev };
-                      ingredients.forEach((_, i) => { next[i] = on; });
-                      return next;
-                    });
-                  }}
-                />
-                <span>Select all</span>
-              </label>
-              <div className="space-y-3 pb-2">
-                {ingredients.map((row, idx) => {
-                  const measureLabel = MEASURE_OPTIONS.find((m) => m.value === row.measure)?.label ?? row.measure ?? '';
-                  const qty = row.quantity === null ? '' : Number.isInteger(row.quantity) ? String(row.quantity) : String(row.quantity);
-                  const qtyText = [qty, measureLabel].filter(Boolean).join(' ');
-                  const isChecked = !!checked[idx];
-                  return (
-                    <button
-                      key={idx}
-                      onClick={() => toggleIngredient(idx)}
-                      className={cn(
-                        'cook-item flex w-full items-center gap-4 rounded-2xl border px-4 py-4 text-left transition sm:px-5',
-                        isChecked
-                          ? 'border-rasoi-success-accent/30 bg-rasoi-success-accent/10 text-rasoi-ink/55 dark:border-rasoi-success-accent/30 dark:bg-rasoi-success-accent/10 dark:text-white/60'
-                          : 'border-rasoi-ink/10 bg-white/70 hover:border-rasoi-ink/20 hover:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-white/20 dark:hover:bg-white/[0.07]',
+          {phase !== 'intro' && (
+            <div className="mt-3 min-w-0">
+              <p className={cn('truncate text-sm', subtleText)}>{recipe.name}</p>
+            </div>
+          )}
+        </header>
+
+        <main className="flex min-h-0 flex-1 flex-col">
+          {phase === 'intro' && (
+            <div key={`intro-${animKey}`} className="cook-fade-up flex min-h-0 flex-1 flex-col overflow-y-auto py-4 sm:py-8">
+              <div className="mx-auto my-auto w-full max-w-3xl">
+                <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0 flex-1">
+                    <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-700 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-300 sm:text-sm">
+                      <CookingPot size={14} /> {t('cookMode.title')}
+                    </div>
+                    <h1 className="max-w-4xl text-3xl font-semibold leading-tight tracking-tight sm:text-5xl">
+                      <span className="bg-gradient-to-r from-rasoi-primary via-amber-600 to-orange-500 bg-clip-text text-transparent dark:from-rasoi-primary-hover dark:via-amber-300 dark:to-orange-300">{recipe.name}</span>
+                    </h1>
+                    <p className={cn('mt-4 max-w-lg text-base leading-relaxed sm:text-lg', mutedText)}>
+                      {t('cookMode.introDescription')}
+                    </p>
+                  </div>
+                  <div className="shrink-0 self-start">
+                    <div className="h-20 w-20 overflow-hidden rounded-2xl ring-2 ring-rasoi-primary/15 ring-offset-2 ring-offset-[#FFF9F2] dark:ring-rasoi-primary-hover/20 dark:ring-offset-[#171210] sm:h-24 sm:w-24">
+                      {recipe.imageDataUrl ? (
+                        <img draggable={false} src={recipe.imageDataUrl} alt={recipe.name} className="h-full w-full object-cover" />
+                      ) : (
+                        <RecipeImagePlaceholder iconSize={40} name={recipe.name} />
                       )}
-                      style={{ animationDelay: `${idx * 40}ms` }}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="relative mx-auto mt-8 max-w-2xl">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-xl border border-sky-500/15 bg-sky-500/[0.07] px-4 py-4 pr-14 sm:pr-16 dark:border-sky-400/15 dark:bg-sky-400/[0.08]">
+                      <div className="flex items-center gap-2 text-sm font-medium text-sky-900 dark:text-sky-100">
+                        <span className="grid h-8 w-8 place-items-center rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300"><Users size={16} /></span>
+                        <span>Servings</span>
+                      </div>
+                      <div className="mt-3 flex items-center gap-3">
+                        <button type="button" aria-label="Decrease servings" className="cook-mini-btn" disabled={displayServings <= 1} onClick={() => setDisplayServings((s) => Math.max(1, s - 1))}><Minus size={14} /></button>
+                        <span key={displayServings} className="min-w-[2rem] text-center text-3xl font-semibold tabular-nums leading-none text-sky-950 cook-count dark:text-sky-50">{displayServings}</span>
+                        <button type="button" aria-label="Increase servings" className="cook-mini-btn" onClick={() => setDisplayServings((s) => s + 1)}><Plus size={14} /></button>
+                      </div>
+                    </div>
+
+                    <StatCard align="right" tint="amber" icon={<ListChecks size={16} />} label="Ingredients" value={String(ingredients.length)} />
+                    <StatCard align="left" tint="emerald" icon={<CookingPot size={16} />} label="Steps" value={String(steps.length)} />
+                    <StatCard
+                      align="right"
+                      tint="violet"
+                      icon={<Clock size={16} />}
+                      label="Ready in"
+                      value={(recipe.prepTimeMinutes + recipe.cookTimeMinutes) > 0 ? `${recipe.prepTimeMinutes + recipe.cookTimeMinutes} min` : '—'}
+                    />
+                  </div>
+
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                    <button
+                      type="button"
+                      aria-label={t('cookMode.getStarted')}
+                      onClick={() => {
+                        requestFullscreen();
+                        setStartedAt(Date.now());
+                        setEndedAt(null);
+                        goPhase(ingredients.length > 0 ? 'ingredients' : 'steps');
+                      }}
+                      className="pointer-events-auto group grid h-20 w-20 place-items-center rounded-full border border-rasoi-primary/20 bg-[#FFF9F2] text-rasoi-primary shadow-lg shadow-rasoi-primary/10 transition hover:scale-[1.03] hover:bg-white active:scale-[0.99] dark:border-rasoi-primary-hover/25 dark:bg-[#171210] dark:text-rasoi-primary-hover dark:shadow-black/20 dark:hover:bg-[#1d1714] sm:h-24 sm:w-24"
                     >
-                      <span className={cn(
-                        'grid h-7 w-7 shrink-0 place-items-center rounded-full border transition',
-                        isChecked ? 'border-rasoi-success-accent bg-rasoi-success-accent text-white dark:border-rasoi-success-accent dark:bg-rasoi-success-accent dark:text-[#14100E]' : 'border-rasoi-ink/25 text-transparent dark:border-white/30',
-                      )}>
-                        <Check size={16} strokeWidth={3} />
+                      <span className="grid h-14 w-14 place-items-center rounded-full bg-rasoi-primary/10 transition group-hover:bg-rasoi-primary/15 dark:bg-rasoi-primary-hover/12 dark:group-hover:bg-rasoi-primary-hover/18 sm:h-16 sm:w-16">
+                        <Play size={28} fill="currentColor" className="ml-1" />
                       </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-center gap-2">
-                          {row.isMainIngredient ? (
-                            <Star size={16} className="shrink-0 fill-amber-400 text-amber-500" aria-label="Star Ingredient" />
-                          ) : null}
-                          <span className={cn('text-lg font-medium sm:text-xl', isChecked && 'line-through decoration-rasoi-success-accent/50 dark:decoration-rasoi-success-accent/60')}>
-                            {row.ingredient || t('cookMode.ingredientFallback')}
-                          </span>
-                        </span>
-                        {row.comments ? <span className="block text-sm text-rasoi-ink/45 dark:text-white/45">{row.comments}</span> : null}
-                      </span>
-                      {qtyText ? <span className={cn('shrink-0 text-sm sm:text-base', isChecked ? 'text-rasoi-ink/40 dark:text-white/40' : 'text-rasoi-primary/80 dark:text-rasoi-primary/80')}>{qtyText}</span> : null}
                     </button>
-                  );
-                })}
+                  </div>
+                </div>
+
+                <p className={cn('mt-5 max-w-xl text-sm leading-relaxed', subtleText)}>{t('cookMode.timerNote')}</p>
               </div>
             </div>
+          )}
 
-            <div className="mt-6 flex shrink-0 justify-center pb-2">
-              <button
-                onClick={() => goPhase(steps.length > 0 ? 'steps' : 'complete')}
-                disabled={!canProceed}
-                className={cn('cook-btn-primary inline-flex items-center gap-3 px-8 py-4 text-lg', canProceed && 'cook-pulse', !canProceed && 'cursor-not-allowed opacity-40')}
-              >
-                {allChecked ? t('cookMode.allSet') : t('cookMode.checkAllIngredients', { checked: ingredients.filter((_, i) => checked[i]).length, total: ingredients.length })}
-                <ChevronRight size={20} />
-              </button>
-            </div>
-          </div>
-        )}
+          {phase === 'ingredients' && (
+            <div key={`ingredients-${animKey}`} className="cook-fade-up flex min-h-0 flex-1 flex-col py-1">
+              <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
+                <div className="mb-4 shrink-0">
+                  <div className="inline-flex w-fit items-center gap-2 rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-700 dark:text-amber-300 sm:text-sm">
+                    <ListChecks size={14} /> {t('cookMode.ingredientsChecklist')}
+                  </div>
+                  <h2 className="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">{t('cookMode.ingredientsPrompt')}</h2>
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-emerald-700 dark:text-emerald-300">{checkedCount}/{ingredients.length} checked</span>
+                    <span className="inline-flex items-center gap-2 rounded-full bg-sky-500/10 px-2.5 py-1 text-sky-700 dark:text-sky-300">
+                      <Users size={14} />
+                      <button type="button" aria-label="Decrease servings" className="inline-flex h-5 w-5 items-center justify-center rounded-full hover:bg-sky-500/15 disabled:opacity-40" disabled={displayServings <= 1} onClick={() => setDisplayServings((s) => Math.max(1, s - 1))}><Minus size={12} /></button>
+                      <span key={displayServings} className="min-w-[1.25rem] text-center font-medium tabular-nums cook-count">{displayServings}</span>
+                      <button type="button" aria-label="Increase servings" className="inline-flex h-5 w-5 items-center justify-center rounded-full hover:bg-sky-500/15" onClick={() => setDisplayServings((s) => s + 1)}><Plus size={12} /></button>
+                    </span>
+                  </div>
+                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-rasoi-ink/10 dark:bg-white/10">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-rasoi-primary transition-[width] duration-300"
+                      style={{ width: `${ingredients.length ? (checkedCount / ingredients.length) * 100 : 0}%` }}
+                    />
+                  </div>
+                </div>
 
-        {phase === 'steps' && (
-          <div key={`steps-${animKey}-${stepIndex}`} className="cook-fade-up flex flex-1 flex-col">
-            <div className="mb-6">
-              <div className="mb-3 flex items-center justify-between text-sm text-rasoi-ink/60 dark:text-white/60">
-                <span className="inline-flex items-center gap-2"><CookingPot size={16} className="text-rasoi-primary dark:text-rasoi-primary" /> {t('cookMode.stepProgress', { current: stepIndex + 1, total: steps.length })}</span>
-                <span>{Math.round(progress)}%</span>
+                <div className={cn('min-h-0 flex-1 overflow-y-auto p-2 sm:p-3', surfaceClass)}>
+                  <label className={cn('mb-2 inline-flex cursor-pointer items-center gap-2 px-2 py-1 text-sm', mutedText)}>
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-[var(--rasoi-primary)]"
+                      checked={ingredients.length > 0 && allChecked}
+                      onChange={(e) => {
+                        const on = e.target.checked;
+                        setChecked((prev) => {
+                          const next: Record<number, boolean> = { ...prev };
+                          ingredients.forEach((_, i) => {
+                            next[i] = on;
+                          });
+                          return next;
+                        });
+                      }}
+                    />
+                    <span>Select all</span>
+                  </label>
+
+                  <div className="space-y-2">
+                    {ingredients.map((row, idx) => {
+                      const measureLabel = MEASURE_OPTIONS.find((m) => m.value === row.measure)?.label ?? row.measure ?? '';
+                      const scaledQty = row.quantity === null ? null : row.quantity * (displayServings / baseServings);
+                      const qty = scaledQty === null ? '' : formatQty(scaledQty);
+                      const qtyText = [qty, measureLabel].filter(Boolean).join(' ');
+                      const isChecked = !!checked[idx];
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => toggleIngredient(idx)}
+                          className={cn(
+                            'flex w-full items-start gap-3 rounded-xl border px-3 py-3 text-left transition sm:px-4',
+                            isChecked
+                              ? 'border-rasoi-success-accent/25 bg-rasoi-success-accent/[0.07] dark:bg-rasoi-success-accent/[0.08]'
+                              : 'border-rasoi-ink/8 bg-white/60 hover:border-rasoi-ink/15 hover:bg-white dark:border-white/8 dark:bg-transparent dark:hover:border-white/15 dark:hover:bg-white/[0.02]',
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              'mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-md border transition',
+                              isChecked
+                                ? 'border-rasoi-success-accent bg-rasoi-success-accent text-white dark:text-[#14100E]'
+                                : 'border-rasoi-ink/25 text-transparent dark:border-white/25',
+                            )}
+                          >
+                            <Check size={14} strokeWidth={3} />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              {row.isMainIngredient ? (
+                                <Star size={15} className="shrink-0 fill-amber-400 text-amber-500" aria-label="Star Ingredient" />
+                              ) : null}
+                              <span className={cn('text-base leading-snug sm:text-lg', isChecked && cn('line-through', subtleText))}>
+                                {row.ingredient || t('cookMode.ingredientFallback')}
+                              </span>
+                            </span>
+                            {row.comments ? <span className={cn('mt-1 block text-sm', subtleText)}>{row.comments}</span> : null}
+                          </span>
+                          {qtyText ? <span className={cn('shrink-0 pt-0.5 text-sm sm:text-base', isChecked ? subtleText : mutedText)}><span key={displayServings} className="inline-block cook-count">{qtyText}</span></span> : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="mt-4 flex shrink-0 justify-end pb-1">
+                  <button
+                    onClick={() => goPhase(steps.length > 0 ? 'steps' : 'complete')}
+                    disabled={!canProceed}
+                    className="cook-btn-primary inline-flex items-center gap-2 px-5 py-3 text-base disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    {allChecked ? t('cookMode.allSet') : t('cookMode.checkAllIngredients', { checked: checkedCount, total: ingredients.length })}
+                    <ChevronRight size={18} />
+                  </button>
+                </div>
               </div>
-              <div className="h-2 overflow-hidden rounded-full bg-rasoi-ink/10 dark:bg-white/10">
-                <div className="h-full rounded-full bg-gradient-to-r from-rasoi-primary to-rasoi-accent transition-all duration-500 dark:from-rasoi-primary-hover dark:to-rasoi-accent" style={{ width: `${progress}%` }} />
+            </div>
+          )}
+
+          {phase === 'steps' && (
+            <div key={`steps-${animKey}-${stepIndex}`} className="cook-fade-up flex min-h-0 flex-1 flex-col py-1">
+              <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col">
+                <div className="mb-4 shrink-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <span className="inline-flex items-center gap-2 rounded-full bg-rasoi-primary/10 px-3 py-1 text-rasoi-primary dark:bg-rasoi-primary-hover/12 dark:text-rasoi-primary-hover">
+                      <CookingPot size={14} /> {t('cookMode.stepProgress', { current: stepIndex + 1, total: steps.length })}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/10 px-2.5 py-1 text-sky-700 dark:text-sky-300">
+                      <Users size={14} /> {displayServings}
+                    </span>
+                  </div>
+                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-rasoi-ink/10 dark:bg-white/10">
+                    <div className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-rasoi-primary transition-[width] duration-300" style={{ width: `${progress}%` }} />
+                  </div>
+                </div>
+
+                <div className={cn('flex min-h-0 flex-1 flex-col justify-center overflow-y-auto px-4 py-6 sm:px-8 sm:py-10', surfaceClass)}>
+                  <div className="max-w-3xl text-xl leading-relaxed text-rasoi-ink dark:text-[#F5F1EA] sm:text-2xl md:text-3xl [&_p]:m-0 [&_p+p]:mt-4 [&_strong]:font-semibold [&_em]:italic">
+                    <MarkdownText text={steps[stepIndex]?.instruction || '—'} showSyntax={false} />
+                  </div>
+                </div>
+
+                <div className="mt-4 flex shrink-0 flex-wrap items-center justify-between gap-3 pb-1">
+                  <button
+                    onClick={() => {
+                      if (stepIndex === 0) {
+                        if (ingredients.length > 0) goPhase('ingredients');
+                        else goPhase('intro');
+                      } else {
+                        prevStep();
+                      }
+                    }}
+                    className="cook-btn-secondary inline-flex items-center gap-2 px-4 py-2.5 text-sm sm:text-base"
+                  >
+                    <ChevronLeft size={18} /> {stepIndex === 0 ? t('cookMode.ingredients') : t('cookMode.previous')}
+                  </button>
+                  <button onClick={nextStep} className="cook-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-sm sm:text-base">
+                    {stepIndex === steps.length - 1 ? t('cookMode.finishCooking') : t('cookMode.nextStep')}
+                    {stepIndex === steps.length - 1 ? <PartyPopper size={18} /> : <ChevronRight size={18} />}
+                  </button>
+                </div>
               </div>
             </div>
+          )}
 
-            <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-1 text-center">
-              <div className="mb-6 grid h-20 w-20 shrink-0 place-items-center rounded-full border border-rasoi-primary/25 bg-rasoi-primary/10 text-3xl font-bold text-rasoi-primary dark:border-rasoi-primary/30 dark:bg-rasoi-primary/10 dark:text-rasoi-primary sm:h-24 sm:w-24 sm:text-4xl">
-                {stepIndex + 1}
+          {phase === 'complete' && (
+            <div key={`complete-${animKey}`} className="cook-fade-up flex min-h-0 flex-1 flex-col overflow-y-auto py-4 sm:py-8">
+              <div className="mx-auto my-auto w-full max-w-3xl">
+                <div className="relative overflow-hidden rounded-2xl border border-amber-500/15 bg-white/85 p-6 shadow-sm dark:border-amber-400/15 dark:bg-white/[0.04] sm:p-8">
+                  <ConfettiBurst />
+                  <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-amber-400/15 blur-2xl dark:bg-amber-400/10" />
+                  <div className="pointer-events-none absolute -bottom-10 -left-10 h-32 w-32 rounded-full bg-rose-400/10 blur-2xl dark:bg-rose-400/10" />
+                  <div className="relative">
+                    <div className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400/25 via-orange-400/20 to-rose-400/20 text-amber-600 ring-1 ring-amber-500/20 dark:text-amber-300">
+                      <PartyPopper size={28} />
+                    </div>
+                    <p className="text-sm font-medium uppercase tracking-[0.14em] text-rasoi-primary dark:text-rasoi-primary-hover">{t('cookMode.allDone')}</p>
+                    <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+                      {startedAt != null ? (
+                        <>
+                          <span className="bg-gradient-to-r from-rasoi-ink via-rasoi-primary to-amber-600 bg-clip-text text-transparent dark:from-[#FFF8F0] dark:via-rasoi-primary-hover dark:to-amber-300">{t('cookMode.youDidIt')} {t('cookMode.youDidItIn')}</span>
+                          <span className="bg-gradient-to-r from-rasoi-primary to-amber-500 bg-clip-text text-transparent dark:from-rasoi-primary-hover dark:to-amber-300">
+                            {formatElapsedLong((endedAt ?? now.getTime()) - startedAt)}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="bg-gradient-to-r from-rasoi-primary via-amber-600 to-orange-500 bg-clip-text text-transparent dark:from-rasoi-primary-hover dark:via-amber-300 dark:to-orange-300">{t('cookMode.youDidIt')}!</span>
+                      )}
+                    </h2>
+                    <p className={cn('mt-4 max-w-2xl text-base leading-relaxed sm:text-lg', mutedText)}>
+                      <span className="font-medium text-rasoi-ink dark:text-[#FFF8F0]">{recipe.name}</span>{' '}
+                      {t('cookMode.readyToEnjoy')}
+                    </p>
+
+                    <div className="mt-6 flex flex-wrap gap-2 text-sm">
+                      <SummaryChip tint="sky" icon={<Users size={14} />} label={`${displayServings} serving${displayServings === 1 ? '' : 's'}`} />
+                      <SummaryChip tint="amber" icon={<ListChecks size={14} />} label={`${ingredients.length} ingredient${ingredients.length === 1 ? '' : 's'}`} />
+                      <SummaryChip tint="emerald" icon={<CookingPot size={14} />} label={`${steps.length} step${steps.length === 1 ? '' : 's'}`} />
+                    </div>
+
+                    <div className="mt-8 flex flex-wrap gap-3">
+                      <button onClick={closeCookMode} className="cook-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-base">
+                        {t('cookMode.backToRecipeAction')}
+                      </button>
+                      <button
+                        onClick={() => {
+                          setChecked({});
+                          setStepIndex(0);
+                          setStartedAt(null);
+                          setEndedAt(null);
+                          goPhase('intro');
+                        }}
+                        className="cook-btn-secondary inline-flex items-center gap-2 px-5 py-2.5 text-base"
+                      >
+                        <RotateCcw size={16} /> {t('cookMode.cookAgain')}
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div className="cook-step-markdown max-w-4xl text-2xl font-medium leading-relaxed text-rasoi-ink dark:text-white sm:text-3xl md:text-4xl lg:text-5xl [&_p]:m-0 [&_strong]:font-bold [&_em]:italic">
-                <MarkdownText text={steps[stepIndex]?.instruction || '—'} showSyntax={false} />
-              </div>
             </div>
-
-            <div className="mt-6 flex shrink-0 items-center justify-between gap-4 pb-2">
-              <button
-                onClick={() => {
-                  if (stepIndex === 0) {
-                    if (ingredients.length > 0) { goPhase('ingredients'); }
-                    else { goPhase('intro'); }
-                  } else {
-                    prevStep();
-                  }
-                }}
-                className="cook-btn-secondary inline-flex items-center gap-2 px-5 py-3"
-              >
-                <ChevronLeft size={18} /> {stepIndex === 0 ? t('cookMode.ingredients') : t('cookMode.previous')}
-              </button>
-              <button onClick={nextStep} className="cook-btn-primary cook-pulse inline-flex items-center gap-2 px-7 py-3 text-base sm:text-lg">
-                {stepIndex === steps.length - 1 ? t('cookMode.finishCooking') : t('cookMode.nextStep')}
-                {stepIndex === steps.length - 1 ? <PartyPopper size={18} /> : <ChevronRight size={18} />}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {phase === 'complete' && (
-          <div key={`complete-${animKey}`} className="cook-fade-up min-h-0 flex-1 overflow-y-auto [overflow-x:clip] px-8 sm:px-12">
-            <div className="flex min-h-full flex-col items-center justify-center py-6 text-center">
-            <div className="cook-pop mb-6 grid h-28 w-28 place-items-center rounded-full bg-rasoi-primary/15 dark:bg-rasoi-primary/20">
-              <img src="/party-popper.svg" alt="" aria-hidden="true" className="h-[72px] w-[72px]" />
-            </div>
-            <p className="mb-3 text-sm font-medium uppercase tracking-[0.25em] text-rasoi-primary/80 dark:text-rasoi-primary/80">{t('cookMode.allDone')}</p>
-            <h2 className="text-4xl font-bold sm:text-5xl md:text-6xl">
-              {startedAt != null ? (
-                <>{t('cookMode.youDidIt')} {t('cookMode.youDidItIn')}<span className="text-red-500 dark:text-red-400">{formatElapsedLong((endedAt ?? now.getTime()) - startedAt)}</span></>
-              ) : <>{t('cookMode.youDidIt')}!</>}
-            </h2>
-            <p className="mt-5 max-w-3xl text-xl font-semibold leading-relaxed text-rasoi-ink/80 dark:text-white/80 sm:text-2xl">
-              <span className="font-bold text-rasoi-primary dark:text-rasoi-primary-hover">{recipe.name}</span>{' '}
-              {t('cookMode.readyToEnjoy')}
-            </p>
-            <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
-              <button onClick={closeCookMode} className="cook-btn-primary inline-flex items-center gap-2 px-7 py-3 text-lg">
-                {t('cookMode.backToRecipeAction')}
-              </button>
-              <button
-                onClick={() => { setChecked({}); setStepIndex(0); setStartedAt(null); setEndedAt(null); goPhase('intro'); }}
-                className="cook-btn-secondary inline-flex items-center gap-2 px-7 py-3 text-lg"
-              >
-                {t('cookMode.cookAgain')}
-              </button>
-            </div>
-            </div>
-          </div>
-        )}
-      </main>
+          )}
+        </main>
+      </div>
 
       <CookStyles />
+    </div>
+  );
+}
+
+
+function SummaryChip({ icon, label, tint = 'primary' }: { icon: import('react').ReactNode; label: string; tint?: 'primary' | 'sky' | 'amber' | 'emerald' }) {
+  const tints = {
+    primary: 'border-rasoi-primary/25 bg-rasoi-primary/15 text-rasoi-primary dark:border-rasoi-primary-hover/25 dark:bg-rasoi-primary-hover/15 dark:text-rasoi-primary-hover',
+    sky: 'border-sky-500/25 bg-sky-500/15 text-sky-700 dark:border-sky-400/25 dark:bg-sky-400/15 dark:text-sky-300',
+    amber: 'border-amber-500/25 bg-amber-500/15 text-amber-700 dark:border-amber-400/25 dark:bg-amber-400/15 dark:text-amber-300',
+    emerald: 'border-emerald-500/25 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-400/15 dark:text-emerald-300',
+  } as const;
+  return (
+    <span className={cn('inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-medium', tints[tint])}>
+      {icon}
+      {label}
+    </span>
+  );
+}
+
+function ConfettiBurst() {
+  const pieces = [
+    { left: '8%',  x: '-18px', r: '220deg', d: '1.8s', delay: '0s',    c: '#E5A100', w: 8, h: 14 },
+    { left: '14%', x: '24px',  r: '280deg', d: '2.0s', delay: '.05s',  c: '#4ADE80', w: 7, h: 12 },
+    { left: '20%', x: '-12px', r: '200deg', d: '1.7s', delay: '.1s',   c: '#60A5FA', w: 8, h: 8  },
+    { left: '27%', x: '20px',  r: '320deg', d: '2.1s', delay: '.02s',  c: '#F97316', w: 7, h: 13 },
+    { left: '33%', x: '-22px', r: '260deg', d: '1.9s', delay: '.12s',  c: '#F472B6', w: 8, h: 10 },
+    { left: '39%', x: '16px',  r: '240deg', d: '2.2s', delay: '.08s',  c: '#A78BFA', w: 7, h: 12 },
+    { left: '45%', x: '-14px', r: '300deg', d: '1.8s', delay: '.15s',  c: '#34D399', w: 9, h: 9  },
+    { left: '50%', x: '18px',  r: '210deg', d: '2.0s', delay: '.03s',  c: '#FBBF24', w: 8, h: 14 },
+    { left: '56%', x: '-20px', r: '340deg', d: '1.9s', delay: '.09s',  c: '#FB7185', w: 7, h: 11 },
+    { left: '62%', x: '22px',  r: '250deg', d: '2.1s', delay: '.06s',  c: '#38BDF8', w: 8, h: 8  },
+    { left: '68%', x: '-16px', r: '290deg', d: '1.7s', delay: '.14s',  c: '#E5A100', w: 7, h: 13 },
+    { left: '74%', x: '14px',  r: '230deg', d: '2.0s', delay: '.04s',  c: '#4ADE80', w: 8, h: 10 },
+    { left: '80%', x: '-24px', r: '310deg', d: '1.8s', delay: '.11s',  c: '#F97316', w: 7, h: 12 },
+    { left: '86%', x: '12px',  r: '260deg', d: '2.2s', delay: '.07s',  c: '#A78BFA', w: 8, h: 9  },
+    { left: '92%', x: '-18px', r: '280deg', d: '1.9s', delay: '.13s',  c: '#F472B6', w: 7, h: 14 },
+    { left: '11%', x: '10px',  r: '360deg', d: '2.3s', delay: '.18s',  c: '#FBBF24', w: 6, h: 10 },
+    { left: '36%', x: '-10px', r: '200deg', d: '2.1s', delay: '.2s',   c: '#60A5FA', w: 6, h: 11 },
+    { left: '58%', x: '12px',  r: '330deg', d: '2.0s', delay: '.16s',  c: '#34D399', w: 6, h: 10 },
+    { left: '77%', x: '-8px',  r: '270deg', d: '2.2s', delay: '.19s',  c: '#FB7185', w: 6, h: 11 },
+    { left: '89%', x: '16px',  r: '240deg', d: '2.1s', delay: '.17s',  c: '#38BDF8', w: 6, h: 9  },
+  ];
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-0 h-56 overflow-hidden" aria-hidden="true">
+      {pieces.map((p, i) => (
+        <span
+          key={i}
+          className="cook-confetti absolute top-0 rounded-[2px]"
+          style={{
+            left: p.left,
+            width: p.w,
+            height: p.h,
+            backgroundColor: p.c,
+            ['--confetti-x' as any]: p.x,
+            ['--confetti-r' as any]: p.r,
+            ['--confetti-d' as any]: p.d,
+            ['--confetti-delay' as any]: p.delay,
+          }}
+        />
+      ))}
     </div>
   );
 }
@@ -582,72 +802,108 @@ export default function RecipeCookModePage() {
 function CookStyles() {
   return (
     <style>{`
-      .cook-root { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
-      .cook-bg {
+      .cook-root {
+        font-family: Inter, ui-sans-serif, system-ui, sans-serif;
         background-image:
-          radial-gradient(circle at 20% 20%, rgba(var(--rasoi-primary-rgb),0.10), transparent 30%),
-          radial-gradient(circle at 80% 10%, rgba(251,191,36,0.10), transparent 25%),
-          radial-gradient(circle at 50% 80%, rgba(var(--rasoi-primary-rgb),0.06), transparent 35%);
+          radial-gradient(circle at 12% 10%, rgba(var(--rasoi-primary-rgb), 0.08), transparent 24%),
+          radial-gradient(circle at 88% 12%, rgba(251, 191, 36, 0.10), transparent 22%),
+          radial-gradient(circle at 50% 100%, rgba(251, 146, 60, 0.07), transparent 30%);
       }
-      .dark .cook-bg {
+      .dark .cook-root {
         background-image:
-          radial-gradient(circle at 20% 20%, rgba(var(--rasoi-primary-rgb),0.08), transparent 30%),
-          radial-gradient(circle at 80% 10%, rgba(251,191,36,0.08), transparent 25%),
-          radial-gradient(circle at 50% 80%, rgba(var(--rasoi-primary-rgb),0.06), transparent 35%);
+          radial-gradient(circle at 12% 10%, rgba(var(--rasoi-primary-rgb), 0.10), transparent 24%),
+          radial-gradient(circle at 88% 12%, rgba(251, 191, 36, 0.08), transparent 22%),
+          radial-gradient(circle at 50% 100%, rgba(251, 146, 60, 0.06), transparent 30%);
       }
-      .cook-fade-up { animation: cookFadeUp .55s cubic-bezier(.22,1,.36,1) both; }
-      .cook-float { animation: cookFloat 6s ease-in-out infinite; }
-      .cook-pop { animation: cookPop .6s cubic-bezier(.22,1,.36,1) both; }
-      .cook-item { animation: cookItemIn .4s cubic-bezier(.22,1,.36,1) both; }
+      .cook-fade-up { animation: cookFadeUp .28s ease-out both; }
+      .cook-icon-btn {
+        display: inline-flex;
+        height: 2.5rem;
+        width: 2.5rem;
+        align-items: center;
+        justify-content: center;
+        border-radius: 9999px;
+        border: 1px solid rgba(28, 42, 33, 0.12);
+        background: rgba(255, 255, 255, 0.72);
+        color: rgba(28, 42, 33, 0.8);
+        transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+      }
+      .cook-icon-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.95); }
+      .cook-icon-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+      .cook-icon-btn-active {
+        border-color: rgba(var(--rasoi-primary-rgb), 0.28);
+        background: rgba(var(--rasoi-primary-rgb), 0.1);
+        color: var(--rasoi-primary);
+      }
+      .dark .cook-icon-btn {
+        border-color: rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.04);
+        color: rgba(245, 241, 234, 0.82);
+      }
+      .dark .cook-icon-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); }
+      .dark .cook-icon-btn-active {
+        border-color: rgba(var(--rasoi-primary-rgb), 0.3);
+        background: rgba(var(--rasoi-primary-rgb), 0.14);
+        color: var(--rasoi-primary-hover);
+      }
       .cook-btn-primary {
         border-radius: 9999px;
-        border: 2px solid rgba(var(--rasoi-primary-rgb), 0.35);
-        background: linear-gradient(135deg, var(--rasoi-primary-hover), var(--rasoi-primary));
+        border: 1px solid rgba(var(--rasoi-primary-rgb), 0.3);
+        background: var(--rasoi-primary);
         color: var(--rasoi-on-primary);
-        font-weight: 700;
-        box-shadow: 0 10px 30px -10px rgba(var(--rasoi-primary-rgb),.45);
-        transition: transform .2s ease, box-shadow .2s ease, filter .2s ease, border-color .2s ease;
+        font-weight: 600;
+        transition: filter .15s ease, transform .15s ease, opacity .15s ease;
       }
-      .cook-btn-primary:hover:not(:disabled) { transform: translateY(-2px) scale(1.01); filter: brightness(1.03); box-shadow: 0 14px 34px -10px rgba(var(--rasoi-primary-rgb),.55); border-color: rgba(var(--rasoi-primary-rgb), 0.6); }
-      .cook-btn-primary:active:not(:disabled) { transform: translateY(0) scale(.99); }
-      .cook-pulse { animation: cookPulse 1.8s ease-in-out infinite !important; }
+      .cook-btn-primary:hover:not(:disabled) { filter: brightness(1.03); }
+      .cook-btn-primary:active:not(:disabled) { transform: translateY(1px); }
       .cook-btn-secondary {
         border-radius: 9999px;
-        border: 1px solid rgba(28,42,33,.15);
-        background: rgba(255,255,255,.6);
-        color: #1c2a21;
-        font-weight: 600;
-        backdrop-filter: blur(8px);
-        transition: background .2s ease, border-color .2s ease, transform .2s ease;
+        border: 1px solid rgba(28, 42, 33, 0.14);
+        background: rgba(255, 255, 255, 0.72);
+        color: rgba(28, 42, 33, 0.88);
+        font-weight: 500;
+        transition: background-color .15s ease, border-color .15s ease;
       }
-      .cook-btn-secondary:hover:not(:disabled) { background: rgba(255,255,255,.85); border-color: rgba(28,42,33,.25); transform: translateY(-1px); }
+      .cook-btn-secondary:hover:not(:disabled) { background: rgba(255, 255, 255, 0.95); border-color: rgba(28, 42, 33, 0.2); }
       .dark .cook-btn-secondary {
-        border-color: rgba(255,255,255,.18);
-        background: rgba(255,255,255,.06);
-        color: white;
+        border-color: rgba(255, 255, 255, 0.14);
+        background: rgba(255, 255, 255, 0.04);
+        color: rgba(245, 241, 234, 0.9);
       }
-      .dark .cook-btn-secondary:hover:not(:disabled) { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.28); }
-      .cook-step-markdown { color: inherit; }
-      .cook-step-markdown p, .cook-step-markdown li, .cook-step-markdown span { color: inherit !important; }
-      .cook-recording { animation: cookRecording 1.6s ease-in-out infinite; }
-      @keyframes cookRecording {
-        0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.25); border-color: rgba(239,68,68,0.35); }
-        50% { box-shadow: 0 0 0 4px rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.65); }
+      .dark .cook-btn-secondary:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.2); }
+      .cook-mini-btn {
+        display: inline-flex;
+        height: 1.75rem;
+        width: 1.75rem;
+        align-items: center;
+        justify-content: center;
+        border-radius: 9999px;
+        border: 1px solid rgba(28, 42, 33, 0.14);
+        background: rgba(255, 255, 255, 0.7);
+        color: rgba(28, 42, 33, 0.8);
+        transition: background-color .15s ease;
       }
-      @keyframes cookPulse {
-        0%, 100% {
-          border-color: rgba(var(--rasoi-primary-rgb), 0.45);
-          box-shadow: 0 10px 30px -10px rgba(var(--rasoi-primary-rgb),.45), 0 0 0 0 rgba(var(--rasoi-primary-rgb),0.28);
-        }
-        50% {
-          border-color: rgba(var(--rasoi-primary-rgb), 0.95);
-          box-shadow: 0 12px 34px -10px rgba(var(--rasoi-primary-rgb),.55), 0 0 0 6px rgba(var(--rasoi-primary-rgb),0.14);
-        }
+      .cook-mini-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 1); }
+      .cook-mini-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+      .dark .cook-mini-btn {
+        border-color: rgba(255, 255, 255, 0.14);
+        background: rgba(255, 255, 255, 0.04);
+        color: rgba(245, 241, 234, 0.85);
       }
-      @keyframes cookFadeUp { from { opacity: 0; transform: translateY(20px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
-      @keyframes cookFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
-      @keyframes cookPop { 0% { opacity: 0; transform: scale(.7); } 70% { transform: scale(1.04); } 100% { opacity: 1; transform: scale(1); } }
-      @keyframes cookItemIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+      .dark .cook-mini-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); }
+      @keyframes cookFadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+      @keyframes cookCount { from { opacity: 0.45; transform: translateY(-2px); } to { opacity: 1; transform: translateY(0); } }
+      .cook-count { animation: cookCount .18s ease-out; }
+      @keyframes cookEnter { from { opacity: 0; transform: translateY(10px) scale(0.995); } to { opacity: 1; transform: translateY(0) scale(1); } }
+      @keyframes cookExit { from { opacity: 1; transform: translateY(0) scale(1); } to { opacity: 0; transform: translateY(6px) scale(0.995); } }
+      .cook-enter { animation: cookEnter .24s ease-out both; }
+      .cook-exit { animation: cookExit .22s ease-in both; pointer-events: none; }
+      @keyframes cookConfettiFall {
+        0% { opacity: 0; transform: translate3d(0, -20px, 0) rotate(0deg) scale(0.8); }
+        10% { opacity: 1; }
+        100% { opacity: 0; transform: translate3d(var(--confetti-x), 180px, 0) rotate(var(--confetti-r)); }
+      }
+      .cook-confetti { animation: cookConfettiFall var(--confetti-d) ease-out var(--confetti-delay) both; }
     `}</style>
   );
 }

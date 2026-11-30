@@ -100,6 +100,7 @@ export const en = {
   'home.recentlyCooked.label': 'Recently cooked',
   'home.recentlyCooked.title': 'Cooked recently',
   'home.recentlyCooked.on': '{date}',
+  'home.recentlyCooked.remove': 'Remove suggestion',
   'home.recentlyCooked.emptyTitle': 'Have you cooked any recipe yet?',
   'home.recentlyCooked.emptyDescription': 'Cook a recipe using the Cook Mode for them to appear here',
   'home.featured.noMeta': 'Recipe details',

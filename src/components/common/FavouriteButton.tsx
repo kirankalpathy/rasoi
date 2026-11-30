@@ -32,8 +32,8 @@ export default function FavouriteButton({
         aria-label={label}
         onClick={(e) => { e.stopPropagation(); onToggle(); }}
         className={cn(
-          '!min-w-0 !rounded-full !border-0 !p-0 !shadow-none',
-          overlay ? '!h-8 !w-8 backdrop-blur-sm' : '!h-8 !w-8',
+          '!min-w-0 !border-0 !p-0 !shadow-none',
+          overlay ? '!h-8 !w-8 !rounded-full backdrop-blur-sm' : '!h-8 !w-8 !rounded-full',
           overlay && (favourite
             ? '!bg-white/75 !text-red-500 hover:!bg-white/95 hover:!shadow-sm dark:!bg-black/40 dark:hover:!bg-black/60'
             : '!bg-white/75 !text-rasoi-ink/60 hover:!bg-white/95 hover:!text-red-500 hover:!shadow-sm dark:!bg-black/40 dark:!text-white/75 dark:hover:!bg-black/60 dark:hover:!text-red-400'),

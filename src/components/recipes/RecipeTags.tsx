@@ -3,6 +3,7 @@ import { COURSE_OPTIONS, CUSTOM_CUISINE_COLOR, CUSTOM_CUISINE_ICON, DEFAULT_CUIS
 import { Course, DietaryCategory } from '../../types/recipe';
 import type { Recipe } from '../../types/recipe';
 import { getTagColorProps } from '../../utils/color';
+import { cn } from '../../utils/cn';
 
 interface RecipeTagsProps {
   recipe: Recipe;
@@ -24,40 +25,60 @@ export default function RecipeTags({ recipe, size = 'md', className }: RecipeTag
     : '!m-0 !inline-flex !items-center !gap-0.5 !rounded-full !px-2 !py-0.5 !text-[0.6875rem]';
   const iconSize = 12;
 
+  const userTags = (recipe.tags ?? []).map((t) => t.trim()).filter(Boolean).slice(0, 3);
+  const hasSystemTags = (diet && diet.value !== DietaryCategory.Other) || (course && course.value !== Course.Other) || !!cuisine || !!skill;
+
   return (
-    <div className={className ?? 'flex flex-wrap gap-1.5'}>
-      {diet && diet.value !== DietaryCategory.Other && (
-        <Tooltip title="Dietary Category">
-          <Tag {...getTagColorProps(diet.color)} className={cls}>
-            {DietIcon ? <DietIcon size={iconSize} /> : null}
-            <span>{diet.label}</span>
-          </Tag>
-        </Tooltip>
-      )}
-      {course && course.value !== Course.Other && (
-        <Tooltip title="Course">
-          <Tag {...getTagColorProps(course.color)} className={cls}>
-            {CourseIcon ? <CourseIcon size={iconSize} /> : null}
-            <span>{course.label}</span>
-          </Tag>
-        </Tooltip>
-      )}
-      {cuisine ? (
-        <Tooltip title="Cuisine">
-          <Tag className={cls} style={{ borderColor: 'transparent' }}>
-            {CuisineIcon ? <CuisineIcon size={iconSize} style={{ color: cuisine.color }} /> : null}
-            <span>{cuisine.name}</span>
-          </Tag>
-        </Tooltip>
+    <div className={cn('flex flex-col gap-1.5', className)}>
+      {hasSystemTags ? (
+        <div className="flex flex-wrap gap-1.5">
+          {diet && diet.value !== DietaryCategory.Other && (
+            <Tooltip title="Dietary Category">
+              <Tag {...getTagColorProps(diet.color)} className={cls}>
+                {DietIcon ? <DietIcon size={iconSize} /> : null}
+                <span>{diet.label}</span>
+              </Tag>
+            </Tooltip>
+          )}
+          {course && course.value !== Course.Other && (
+            <Tooltip title="Course">
+              <Tag {...getTagColorProps(course.color)} className={cls}>
+                {CourseIcon ? <CourseIcon size={iconSize} /> : null}
+                <span>{course.label}</span>
+              </Tag>
+            </Tooltip>
+          )}
+          {cuisine ? (
+            <Tooltip title="Cuisine">
+              <Tag className={cls} style={{ borderColor: 'transparent' }}>
+                {CuisineIcon ? <CuisineIcon size={iconSize} style={{ color: cuisine.color }} /> : null}
+                <span>{cuisine.name}</span>
+              </Tag>
+            </Tooltip>
+          ) : null}
+          {skill && (
+            <Tooltip title="Skill Level">
+              <Tag {...getTagColorProps(skill.color)} className={cls}>
+                {SkillIcon ? <SkillIcon size={iconSize} /> : null}
+                <span>{skill.label}</span>
+              </Tag>
+            </Tooltip>
+          )}
+        </div>
       ) : null}
-      {skill && (
-        <Tooltip title="Skill Level">
-          <Tag {...getTagColorProps(skill.color)} className={cls}>
-            {SkillIcon ? <SkillIcon size={iconSize} /> : null}
-            <span>{skill.label}</span>
-          </Tag>
-        </Tooltip>
-      )}
+      {userTags.length > 0 ? (
+        <div className="flex flex-wrap gap-1.5">
+          {userTags.map((tag) => {
+            const cleanTag = tag.trim();
+            return (
+              <Tag key={cleanTag.toLowerCase()} {...getTagColorProps('#4A90D9')} className={cls}>
+                <span className="font-semibold">#</span>
+                <span>{cleanTag}</span>
+              </Tag>
+            );
+          })}
+        </div>
+      ) : null}
     </div>
   );
 }

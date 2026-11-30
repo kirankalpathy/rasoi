@@ -74,6 +74,23 @@ function normalizeServedWith(raw: unknown): ServedWithItem[] {
   return out;
 }
 
+function normalizeTags(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const tag = item.trim().slice(0, 15).trim();
+    if (!tag) continue;
+    const key = tag.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(tag);
+    if (out.length >= 3) break;
+  }
+  return out;
+}
+
 function normalizeRecipe(raw: Partial<Recipe> | null | undefined): Recipe | null {
   if (!raw || typeof raw !== 'object') return null;
   if (typeof raw.id !== 'string' || !raw.id) return null;
@@ -92,12 +109,12 @@ function normalizeRecipe(raw: Partial<Recipe> | null | undefined): Recipe | null
     imageDataUrl: typeof raw.imageDataUrl === 'string' && raw.imageDataUrl ? raw.imageDataUrl : undefined,
     favourite: raw.favourite === true,
     servings: typeof raw.servings === 'number' && Number.isFinite(raw.servings) && raw.servings >= 1 ? Math.floor(raw.servings) : 1,
-    yieldCount: typeof (raw as any).yieldCount === 'number' && Number.isFinite((raw as any).yieldCount) && (raw as any).yieldCount >= 1 ? Math.floor((raw as any).yieldCount) : 1,
     prepTimeMinutes: typeof (raw as any).prepTimeMinutes === 'number' && Number.isFinite((raw as any).prepTimeMinutes) ? Math.min(180, Math.max(0, Math.floor((raw as any).prepTimeMinutes))) : 0,
     cookTimeMinutes: typeof (raw as any).cookTimeMinutes === 'number' && Number.isFinite((raw as any).cookTimeMinutes) ? Math.min(360, Math.max(0, Math.floor((raw as any).cookTimeMinutes))) : 0,
     ingredients: normalizeIngredients((raw as any).ingredients),
     steps: normalizeSteps((raw as any).steps),
     servedWith: normalizeServedWith((raw as any).servedWith),
+    tags: normalizeTags((raw as any).tags),
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
   };
@@ -163,9 +180,25 @@ function sanitizeServedWith(items: ServedWithItem[] | undefined): ServedWithItem
   return out;
 }
 
+function sanitizeTags(tags: string[] | undefined): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of tags ?? []) {
+    if (typeof item !== 'string') continue;
+    const tag = item.trim().slice(0, 15).trim();
+    if (!tag) continue;
+    const key = tag.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(tag);
+    if (out.length >= 3) break;
+  }
+  return out;
+}
+
 export async function createRecipe(input: RecipeInput): Promise<Recipe> {
   const now = new Date().toISOString();
-  const recipe: Recipe = { ...input, ingredients: sanitizeIngredients(input.ingredients), steps: sanitizeSteps(input.steps), servedWith: sanitizeServedWith(input.servedWith), id: uid(), createdAt: now, updatedAt: now };
+  const recipe: Recipe = { ...input, ingredients: sanitizeIngredients(input.ingredients), steps: sanitizeSteps(input.steps), servedWith: sanitizeServedWith(input.servedWith), tags: sanitizeTags((input as any).tags), id: uid(), createdAt: now, updatedAt: now };
   await putRecord('recipes', recipe.id, recipe, recipeExtra(recipe));
   // ensure cuisine exists
   if (recipe.cuisine.trim()) await addCuisine(recipe.cuisine);
@@ -175,7 +208,7 @@ export async function createRecipe(input: RecipeInput): Promise<Recipe> {
 export async function updateRecipe(id: string, input: RecipeInput): Promise<Recipe | null> {
   const existing = await getRecipe(id);
   if (!existing) return null;
-  const updated: Recipe = { ...existing, ...input, ingredients: sanitizeIngredients(input.ingredients), steps: sanitizeSteps(input.steps), servedWith: sanitizeServedWith(input.servedWith), id: existing.id, createdAt: existing.createdAt, updatedAt: new Date().toISOString() };
+  const updated: Recipe = { ...existing, ...input, ingredients: sanitizeIngredients(input.ingredients), steps: sanitizeSteps(input.steps), servedWith: sanitizeServedWith(input.servedWith), tags: sanitizeTags((input as any).tags), id: existing.id, createdAt: existing.createdAt, updatedAt: new Date().toISOString() };
   await putRecord('recipes', updated.id, updated, recipeExtra(updated));
   if (updated.cuisine.trim()) await addCuisine(updated.cuisine);
   return updated;

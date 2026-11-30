@@ -7,7 +7,6 @@ import { createElement, type ComponentType } from 'react';
 import type { Recipe } from '../types/recipe';
 import { Course, DietaryCategory } from '../types/recipe';
 import { COURSE_OPTIONS, CUSTOM_CUISINE_COLOR, CUSTOM_CUISINE_ICON, DEFAULT_CUISINE_OPTIONS, DIETARY_CATEGORY_OPTIONS, MEASURE_OPTIONS, SKILL_LEVEL_OPTIONS } from '../config/recipeConfig';
-import { formatDurationMinutes } from '../utils/time';
 import { drawRoundedRect, registerInterFont, sanitizeFileNamePart, type Rgb } from './pdfExportUtils';
 import { dietaryCategoryToFoodLabel, type FoodLabelState } from '../components/common/FoodLabelIndicator';
 
@@ -372,15 +371,16 @@ export async function exportRecipePdf(recipe: Recipe): Promise<boolean> {
     y = ty + 30;
   }
 
-  // Meta row: Servings, Yield, Ready In (like detail page)
+  // Meta row: Servings, Ready In (like detail page)
   ensureSpace(20);
   y += 2;
   doc.setFont(font, 'normal');
   doc.setFontSize(8.5);
   const metaItems = [
     { label: 'Servings', value: String(recipe.servings ?? '—') },
-    { label: 'Yield', value: String(recipe.yieldCount ?? '—') },
-    { label: 'Ready In', value: formatDurationMinutes((recipe.prepTimeMinutes || 0) + (recipe.cookTimeMinutes || 0)) },
+    { label: 'Prep Time', value: recipe.prepTimeMinutes > 0 ? `${recipe.prepTimeMinutes} min` : '—' },
+    { label: 'Cooking Time', value: recipe.cookTimeMinutes > 0 ? `${recipe.cookTimeMinutes} min` : '—' },
+    { label: 'Ready In', value: (recipe.prepTimeMinutes + recipe.cookTimeMinutes) > 0 ? `${recipe.prepTimeMinutes + recipe.cookTimeMinutes} min` : '—' },
   ];
   let mx = marginX;
   for (let i = 0; i < metaItems.length; i++) {
