@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { App, Button, Checkbox, Empty, Form, Input, Modal } from 'antd';
-import { BookPlus, Heart, HeartCrack, Plus, Search, LibraryBig } from 'lucide-react';
+import { Archive, BookPlus, Heart, HeartCrack, LibraryBig, Plus, Search } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader';
 import EditButton from '../components/common/EditButton';
 import DeleteButton from '../components/common/DeleteButton';
+import IconButton from '../components/common/IconButton';
 import RecipeCollection from '../components/recipes/RecipeCollection';
 import RecipeImagePlaceholder from '../components/common/RecipeImagePlaceholder';
 import RecipeTags from '../components/recipes/RecipeTags';
@@ -14,6 +15,7 @@ import { useToast } from '../components/common/toast/ToastProvider';
 import { useCookModeSettings } from '../context/CookModeSettingsContext';
 import { subscribeDb } from '../services/dbEvents';
 import { addRecipesToCollection, deleteCollection, getCollection, removeRecipeFromCollection, updateCollection } from '../services/collections';
+import { exportCollectionAsYaml } from '../services/backup';
 import { loadRecipes, toggleFavourite } from '../services/recipes';
 import type { Collection } from '../types/collection';
 import type { Recipe } from '../types/recipe';
@@ -164,7 +166,13 @@ export default function CollectionDetailPage() {
     if (!collection) return;
     modal.confirm({
       title: t('collections.deleteTitle'),
-      content: t('collections.deleteConfirm', { name: collection.name }),
+      content: (
+        <span>
+          {t('collections.deleteConfirm', { name: collection.name }).split('<br/>').map((part, i, arr) => (
+            <span key={i}>{part}{i < arr.length - 1 ? <br /> : null}</span>
+          ))}
+        </span>
+      ),
       okText: t('common.delete'),
       okButtonProps: { danger: true },
       cancelText: t('common.cancel'),
@@ -202,6 +210,7 @@ export default function CollectionDetailPage() {
               {t('collections.addRecipesToCollection')}
             </Button>
             <EditButton type="default" size="middle" iconSize={16} onClick={openEdit} />
+            <IconButton icon={<Archive size={16} />} tooltip="Backup (YAML)" ariaLabel="Backup collection" onClick={() => { if (!collection) return; void exportCollectionAsYaml(collection, collectionRecipes).then((saved)=>{ if(saved) toast.success('Collection backup exported.'); }).catch((e)=>toast.error(e instanceof Error ? e.message : 'Failed to export backup.')); }} />
             <DeleteButton type="default" size="middle" iconSize={16} onClick={handleDeleteCollection} />
           </div>
         )}

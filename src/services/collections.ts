@@ -80,6 +80,10 @@ export async function deleteCollection(id: string): Promise<void> {
   await deleteRecord('collections', id);
 }
 
+export async function restoreCollection(collection: Collection): Promise<void> {
+  await putRecord('collections', collection.id, collection, extra(collection));
+}
+
 export async function addRecipesToCollection(collectionId: string, recipeIds: string[]): Promise<Collection | null> {
   const existing = await getCollection(collectionId);
   if (!existing) return null;

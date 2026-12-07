@@ -46,6 +46,7 @@ export const Measure = {
   Piece: { value: 'pc', label: 'pc', description: 'piece' },
   Clove: { value: 'cloves', label: 'cloves', description: 'cloves' },
   Slice: { value: 'slice', label: 'slice', description: 'slice' },
+  Inch: { value: 'inch', label: 'inch', description: 'inch' },
   Sprig: { value: 'sprig', label: 'sprig', description: 'sprig' },
   Stalk: { value: 'stalk', label: 'stalk', description: 'stalk' },
   Can: { value: 'can', label: 'can', description: 'can' },
@@ -64,9 +65,10 @@ export const MEASURE_OPTIONS = Object.values(Measure) as Array<{ value: Measure;
 
 export interface Ingredient {
   ingredient: string;
-  quantity: number | null;
+  quantity: number | string | null;
   measure: Measure | '';
   isMainIngredient: boolean;
+  isOptional?: boolean;
   comments: string;
 }
 
@@ -96,6 +98,7 @@ export interface Recipe {
   steps: RecipeStep[];
   servedWith: ServedWithItem[];
   tags: string[];
+  alsoKnownAs: string[];
   createdAt: string;
   updatedAt: string;
 }

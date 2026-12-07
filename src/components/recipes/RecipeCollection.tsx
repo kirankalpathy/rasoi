@@ -144,7 +144,7 @@ export default function RecipeCollection({
     const q = search.trim().toLowerCase();
     const result = recipes.filter((r) => {
       if (cookSettings.vegOnly && dietaryCategoryToFoodLabel(r.dietaryCategory) !== 'veg') return false;
-      if (q && !r.name.toLowerCase().includes(q) && !r.cuisine.toLowerCase().includes(q) && !(r.tags ?? []).some((t) => t.toLowerCase().includes(q))) return false;
+      if (q && !r.name.toLowerCase().includes(q) && !r.cuisine.toLowerCase().includes(q) && !(r.tags ?? []).some((t) => t.toLowerCase().includes(q)) && !(r.alsoKnownAs ?? []).some((t) => t.toLowerCase().includes(q))) return false;
       if (dietFilter.length > 0 && !dietFilter.includes(r.dietaryCategory)) return false;
       if (cuisineFilter.length > 0 && !cuisineFilter.includes(r.cuisine)) return false;
       if (courseFilter.length > 0 && !courseFilter.includes(r.course)) return false;

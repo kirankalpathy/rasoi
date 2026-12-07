@@ -16,6 +16,7 @@
     "core:window:allow-set-decorations",
     "core:window:allow-set-title-bar-style",
     "core:window:allow-set-title",
+    "core:webview:allow-print",
     "sql:default",
     "sql:allow-execute",
     "sql:allow-select",

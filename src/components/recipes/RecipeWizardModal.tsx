@@ -233,6 +233,7 @@ export default function RecipeWizardModal({ open, recipe, onClose, onSaved }: Re
         steps: recipe?.steps ?? [],
         servedWith: recipe?.servedWith ?? [],
         tags: recipe?.tags ?? [],
+        alsoKnownAs: recipe?.alsoKnownAs ?? [],
       };
       const saved = isEdit && recipe ? await updateRecipe(recipe.id, input) : await createRecipe(input);
       if (saved) onSaved(saved);

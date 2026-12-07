@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from 'antd';
-import { Heart, HeartCrack, Plus, Undo2 } from 'lucide-react';
+import { Archive, Heart, HeartCrack, Plus, Undo2, Upload } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader';
 import RecipeCollection from '../components/recipes/RecipeCollection';
@@ -10,6 +10,7 @@ import { deleteRecipe, loadRecipes, restoreRecipe, toggleFavourite } from '../se
 import { applyRecipeOrder, getRecipeOrder, moveInOrder, setRecipeOrder } from '../utils/recipeOrder';
 import type { Recipe } from '../types/recipe';
 import { useToast } from '../components/common/toast/ToastProvider';
+import { exportRecipesAsZip, importBackupFromFile } from '../services/backup';
 
 export default function RecipesPage() {
   const { t } = useI18n();
@@ -86,9 +87,13 @@ export default function RecipesPage() {
         title={t('recipes.title')}
         description={t('recipes.description')}
         actions={(
-          <Button type="primary" icon={<Plus size={16} />} onClick={() => navigate('/recipes/new')}>
-            {t('recipes.add')}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button icon={<Upload size={16} />} onClick={() => { void importBackupFromFile().then((r: { importedRecipes: number; importedCollections: number } | null) => { if (r) { toast.success(`Imported ${r.importedRecipes} recipe(s), ${r.importedCollections} collection(s).`); void refresh(); } }).catch((e: unknown) => toast.error(e instanceof Error ? e.message : 'Import failed.')); }}>Import</Button>
+            <Button icon={<Archive size={16} />} onClick={() => { void exportRecipesAsZip(recipes, 'rasoi-recipes').then((saved: boolean) => { if (saved) toast.success('Recipes backup exported.'); }).catch((e: unknown) => toast.error(e instanceof Error ? e.message : 'Export failed.')); }}>Export all</Button>
+            <Button type="primary" icon={<Plus size={16} />} onClick={() => navigate('/recipes/new')}>
+              {t('recipes.add')}
+            </Button>
+          </div>
         )}
       />
 

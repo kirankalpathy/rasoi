@@ -83,8 +83,8 @@ export default function HomePage() {
               <Button type="primary" icon={<Plus size={16} />} onClick={() => navigate('/recipes/new')}>
                 {t('home.addRecipe')}
               </Button>
-              <Button icon={<BookOpen size={16} />} onClick={() => navigate('/recipes')}>
-                {t('home.browseRecipes')}
+              <Button icon={<LibraryBig size={16} />} onClick={() => navigate('/collections')}>
+                {t('home.browseCollections')}
               </Button>
             </div>
           </div>

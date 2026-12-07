@@ -1,7 +1,7 @@
 {
   "name": "rasoi",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.1.0",
   "build": "261129.0",
   "versionChannel": "dev",
   "type": "module",
@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.8",
+    "@react-pdf/renderer": "^4.9.2",
     "@tauri-apps/api": "2.12.5",
     "@tauri-apps/plugin-dialog": "^2.4.0",
     "@tauri-apps/plugin-fs": "^2.4.0",
@@ -25,12 +26,15 @@
     "@tauri-apps/plugin-updater": "^2.14.1",
     "antd": "^6.2.0",
     "dayjs": "^1.11.13",
+    "html2pdf.js": "^0.14.0",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
+    "jszip": "^3.10.2",
     "lucide-react": "^0.544.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
-    "react-router-dom": "^7.9.1"
+    "react-router-dom": "^7.9.1",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.9.0",

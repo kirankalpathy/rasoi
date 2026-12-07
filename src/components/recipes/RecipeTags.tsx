@@ -9,9 +9,11 @@ interface RecipeTagsProps {
   recipe: Recipe;
   size?: 'sm' | 'md';
   className?: string;
+  showUserTags?: boolean;
+  showAlsoKnownAs?: boolean;
 }
 
-export default function RecipeTags({ recipe, size = 'md', className }: RecipeTagsProps) {
+export default function RecipeTags({ recipe, size = 'md', className, showUserTags = true, showAlsoKnownAs = true }: RecipeTagsProps) {
   const course = COURSE_OPTIONS.find((c) => c.value === recipe.course);
   const skill = SKILL_LEVEL_OPTIONS.find((s) => s.value === recipe.skillLevel);
   const diet = DIETARY_CATEGORY_OPTIONS.find((d) => d.value === recipe.dietaryCategory);
@@ -26,10 +28,16 @@ export default function RecipeTags({ recipe, size = 'md', className }: RecipeTag
   const iconSize = 12;
 
   const userTags = (recipe.tags ?? []).map((t) => t.trim()).filter(Boolean).slice(0, 3);
+  const alsoKnownAs = (recipe.alsoKnownAs ?? []).map((t) => t.trim()).filter(Boolean).slice(0, 5);
   const hasSystemTags = (diet && diet.value !== DietaryCategory.Other) || (course && course.value !== Course.Other) || !!cuisine || !!skill;
 
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
+      {showAlsoKnownAs && alsoKnownAs.length > 0 ? (
+        <p className={cn('mb-2 text-rasoi-ink/55 dark:text-white/45', size === 'sm' ? 'text-[11px]' : 'text-xs')}>
+          {alsoKnownAs.join(' • ')}
+        </p>
+      ) : null}
       {hasSystemTags ? (
         <div className="flex flex-wrap gap-1.5">
           {diet && diet.value !== DietaryCategory.Other && (
@@ -66,18 +74,22 @@ export default function RecipeTags({ recipe, size = 'md', className }: RecipeTag
           )}
         </div>
       ) : null}
-      {userTags.length > 0 ? (
-        <div className="flex flex-wrap gap-1.5">
-          {userTags.map((tag) => {
-            const cleanTag = tag.trim();
-            return (
-              <Tag key={cleanTag.toLowerCase()} {...getTagColorProps('#4A90D9')} className={cls}>
-                <span className="font-semibold">#</span>
-                <span>{cleanTag}</span>
-              </Tag>
-            );
-          })}
-        </div>
+      {showUserTags && userTags.length > 0 ? (
+        <p className={cn('mt-2 text-rasoi-ink/55 dark:text-white/45', size === 'sm' ? 'text-[11px]' : 'text-xs')}>
+          <span className="font-medium">Tags: </span>
+          {userTags.map((tag, i) => (
+            <span key={tag.toLowerCase()}>
+              <button
+                type="button"
+                className="cursor-pointer border-b border-dashed border-current bg-transparent p-0 text-inherit underline-offset-2 transition-colors hover:text-rasoi-primary dark:hover:text-rasoi-primary-hover"
+                onClick={() => window.dispatchEvent(new CustomEvent('rasoi:search', { detail: { query: tag } }))}
+              >
+                #{tag}
+              </button>
+              {i < userTags.length - 1 ? ' • ' : ''}
+            </span>
+          ))}
+        </p>
       ) : null}
     </div>
   );

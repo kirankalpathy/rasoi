@@ -188,7 +188,7 @@ export default function TitleBar() {
   return (
     <div
       data-tauri-drag-region="deep"
-      className="fixed inset-x-0 top-0 z-[500] flex h-9 select-none items-center border-b border-rasoi-ink/[0.07] bg-rasoi-shell/95 text-rasoi-ink backdrop-blur-sm dark:border-white/[0.07] dark:bg-rasoi-dark-surface/95 dark:text-rasoi-dark-text"
+      className="rasoi-no-print print:hidden fixed inset-x-0 top-0 z-[500] flex h-9 select-none items-center border-b border-rasoi-ink/[0.07] bg-rasoi-shell/95 text-rasoi-ink backdrop-blur-sm dark:border-white/[0.07] dark:bg-rasoi-dark-surface/95 dark:text-rasoi-dark-text"
       style={{ height: TITLEBAR_HEIGHT }}
     >
       {showIntegratedSlot ? (

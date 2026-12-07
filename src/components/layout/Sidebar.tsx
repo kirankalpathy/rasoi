@@ -51,7 +51,7 @@ export default function Sidebar({
   return (
     <aside
       className={cn(
-        'fixed bottom-0 left-0 z-50 flex flex-col border-r border-rasoi-ink/[0.08] bg-rasoi-shell transition-[width,transform] duration-200 dark:border-white/10 dark:bg-rasoi-dark-surface',
+        'rasoi-no-print print:hidden fixed bottom-0 left-0 z-50 flex flex-col border-r border-rasoi-ink/[0.08] bg-rasoi-shell transition-[width,transform] duration-200 dark:border-white/10 dark:bg-rasoi-dark-surface',
         'w-[280px] lg:translate-x-0',
         collapsed ? 'lg:w-[80px]' : 'lg:w-[264px]',
         mobileOpen ? 'translate-x-0' : '-translate-x-full',

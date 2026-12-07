@@ -35,6 +35,7 @@ import { recordRecipeCooked } from '../services/cookHistory';
 import { useCookModeSettings } from '../context/CookModeSettingsContext';
 import RecipeImagePlaceholder from '../components/common/RecipeImagePlaceholder';
 import StatCard from '../components/common/StatCard';
+import { scaleQuantity } from '../utils/quantity';
 
 type Phase = 'intro' | 'ingredients' | 'steps' | 'complete';
 
@@ -68,10 +69,7 @@ function formatElapsedLong(ms: number): string {
   return parts.join(' ');
 }
 
-function formatQty(n: number): string {
-  const r = Math.round(n * 100) / 100;
-  return Number.isInteger(r) ? String(r) : String(r).replace(/\.?0+$/, '');
-}
+// quantity formatting via utils/quantity
 
 export default function RecipeCookModePage() {
   const { id } = useParams<{ id: string }>();
@@ -221,13 +219,14 @@ export default function RecipeCookModePage() {
 
   const ingredients = recipe?.ingredients ?? [];
   const steps = recipe?.steps ?? [];
+  const requiredIndices = useMemo(() => ingredients.map((r, i) => (r.isOptional ? -1 : i)).filter((i) => i >= 0), [ingredients]);
 
   const allChecked = useMemo(
-    () => ingredients.length === 0 || ingredients.every((_, i) => checked[i]),
-    [ingredients, checked],
+    () => requiredIndices.length === 0 || requiredIndices.every((i) => checked[i]),
+    [requiredIndices, checked],
   );
   const mainIndices = useMemo(
-    () => ingredients.map((r, i) => (r.isMainIngredient ? i : -1)).filter((i) => i >= 0),
+    () => ingredients.map((r, i) => (r.isMainIngredient && !r.isOptional ? i : -1)).filter((i) => i >= 0),
     [ingredients],
   );
   const allMainChecked = useMemo(
@@ -235,7 +234,8 @@ export default function RecipeCookModePage() {
     [mainIndices, allChecked, checked],
   );
   const canProceed = allMainChecked;
-  const checkedCount = useMemo(() => ingredients.filter((_, i) => checked[i]).length, [ingredients, checked]);
+  const checkedCount = useMemo(() => requiredIndices.filter((i) => checked[i]).length, [requiredIndices, checked]);
+  const requiredCount = requiredIndices.length;
 
   const goPhase = useCallback((next: Phase) => {
     setAnimKey((k) => k + 1);
@@ -569,8 +569,7 @@ export default function RecipeCookModePage() {
                   <div className="space-y-2">
                     {ingredients.map((row, idx) => {
                       const measureLabel = MEASURE_OPTIONS.find((m) => m.value === row.measure)?.label ?? row.measure ?? '';
-                      const scaledQty = row.quantity === null ? null : row.quantity * (displayServings / baseServings);
-                      const qty = scaledQty === null ? '' : formatQty(scaledQty);
+                      const qty = scaleQuantity(row.quantity, displayServings / baseServings);
                       const qtyText = [qty, measureLabel].filter(Boolean).join(' ');
                       const isChecked = !!checked[idx];
                       return (
@@ -603,6 +602,7 @@ export default function RecipeCookModePage() {
                               <span className={cn('text-base leading-snug sm:text-lg', isChecked && cn('line-through', subtleText))}>
                                 {row.ingredient || t('cookMode.ingredientFallback')}
                               </span>
+                              {row.isOptional ? <span className="inline-flex shrink-0 items-center rounded-full border border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0 text-[9px] font-medium uppercase leading-4 tracking-wide text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-300">Optional</span> : null}
                             </span>
                             {row.comments ? <span className={cn('mt-1 block text-sm', subtleText)}>{row.comments}</span> : null}
                           </span>
@@ -613,13 +613,20 @@ export default function RecipeCookModePage() {
                   </div>
                 </div>
 
-                <div className="mt-4 flex shrink-0 justify-end pb-1">
+                <div className="mt-4 flex shrink-0 items-center justify-between gap-3 pb-1">
+                  <button
+                    onClick={() => goPhase(steps.length > 0 ? 'steps' : 'complete')}
+                    className="cook-btn-secondary inline-flex items-center gap-2 px-5 py-3 text-base"
+                  >
+                    Skip
+                    <ChevronRight size={18} />
+                  </button>
                   <button
                     onClick={() => goPhase(steps.length > 0 ? 'steps' : 'complete')}
                     disabled={!canProceed}
                     className="cook-btn-primary inline-flex items-center gap-2 px-5 py-3 text-base disabled:cursor-not-allowed disabled:opacity-45"
                   >
-                    {allChecked ? t('cookMode.allSet') : t('cookMode.checkAllIngredients', { checked: checkedCount, total: ingredients.length })}
+                    {allChecked ? t('cookMode.allSet') : t('cookMode.checkAllIngredients', { checked: checkedCount, total: requiredCount })}
                     <ChevronRight size={18} />
                   </button>
                 </div>
@@ -635,9 +642,20 @@ export default function RecipeCookModePage() {
                     <span className="inline-flex items-center gap-2 rounded-full bg-rasoi-primary/10 px-3 py-1 text-rasoi-primary dark:bg-rasoi-primary-hover/12 dark:text-rasoi-primary-hover">
                       <CookingPot size={14} /> {t('cookMode.stepProgress', { current: stepIndex + 1, total: steps.length })}
                     </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/10 px-2.5 py-1 text-sky-700 dark:text-sky-300">
-                      <Users size={14} /> {displayServings}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => goPhase('ingredients')}
+                        className="inline-flex h-7 items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-amber-700 transition-colors hover:bg-amber-500/15 dark:text-amber-300"
+                        aria-label="Go to ingredients"
+                        title="Ingredients"
+                      >
+                        <ListChecks size={14} />
+                      </button>
+                      <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-sky-500/10 px-2.5 py-1 text-sky-700 dark:text-sky-300">
+                        <Users size={14} /> {displayServings}
+                      </span>
+                    </div>
                   </div>
                   <div className="mt-3 h-2 overflow-hidden rounded-full bg-rasoi-ink/10 dark:bg-white/10">
                     <div className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-rasoi-primary transition-[width] duration-300" style={{ width: `${progress}%` }} />
@@ -662,7 +680,7 @@ export default function RecipeCookModePage() {
                     }}
                     className="cook-btn-secondary inline-flex items-center gap-2 px-4 py-2.5 text-sm sm:text-base"
                   >
-                    <ChevronLeft size={18} /> {stepIndex === 0 ? t('cookMode.ingredients') : t('cookMode.previous')}
+                    <ChevronLeft size={18} /> {t('cookMode.previous')}
                   </button>
                   <button onClick={nextStep} className="cook-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-sm sm:text-base">
                     {stepIndex === steps.length - 1 ? t('cookMode.finishCooking') : t('cookMode.nextStep')}

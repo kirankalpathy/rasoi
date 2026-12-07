@@ -1,5 +1,29 @@
 # Release Notes
 
+## `v2.1.0`
+
+### Backup & restore
+- Added backup/import for recipes and collections.
+- **Individual backup**: export a single recipe or collection as a YAML file (`.recipe.rasoi.yaml` / `.collection.rasoi.yaml`).
+- **Bulk backup**: export all recipes or all collections as a ZIP containing YAML backups.
+- **Import**: import `.yaml` / `.yml` / `.json` / `.zip` backups; collection backups embed related recipes and IDs are remapped safely on import.
+
+### PDF export
+- Replaced browser print flow with a reliable in-app PDF export (React PDF) using a save dialog.
+- PDF uses 1-inch margins, white background, and includes recipe image, food label indicator, tag icons, stat cards, ingredients, method, and served-with sections.
+- Preserved method markdown formatting (bold/italic/underline), star ingredients, and cleaner page breaks for long ingredient lists.
+- Added footer with recipe name, page number, and Rasoi wordmark; set PDF metadata (author/creator) to Rasoi.
+
+### Cook Mode & recipe view
+- Added **Skip** on the ingredients step (jumps to method).
+- Added an ingredients icon next to servings on method steps to jump back to ingredients.
+- Made ingredients/servings chips consistent and small UI spacing refinements.
+
+### Search & UI
+- Universal search: tag click opens search with dropdown; removed tag chips from search dropdown results.
+- Improved error page with structured details and copyable diagnostics.
+- Overview quick action changed to **Browse Collections**.
+
 ## `v2.0.0`
 
 ### Latest updates

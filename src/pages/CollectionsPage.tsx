@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App, AutoComplete, Button, Empty, Form, Input, Modal, Pagination, Segmented, Select } from 'antd';
-import { ArrowDownAZ, ArrowUpAZ, Heart, HeartCrack, LayoutGrid, List, Plus, Search, LibraryBig } from 'lucide-react';
+import { Archive, ArrowDownAZ, ArrowUpAZ, Heart, HeartCrack, LayoutGrid, LibraryBig, List, Plus, Search, Upload } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader';
 import { useI18n } from '../i18n';
@@ -8,6 +8,7 @@ import { useToast } from '../components/common/toast/ToastProvider';
 import { subscribeDb } from '../services/dbEvents';
 import { createCollection, deleteCollection, loadCollections, toggleCollectionFavourite, updateCollection } from '../services/collections';
 import { loadRecipes } from '../services/recipes';
+import { exportCollectionsAsZip, importBackupFromFile } from '../services/backup';
 import { applyCollectionOrder, getCollectionOrder, moveInCollectionOrder, setCollectionOrder } from '../utils/collectionOrder';
 import type { Collection } from '../types/collection';
 import type { Recipe } from '../types/recipe';
@@ -200,7 +201,13 @@ export default function CollectionsPage() {
         eyebrow={t('nav.group.library')}
         title={t('nav.collections')}
         description={t('collections.pageDescription')}
-        actions={<Button type="primary" icon={<Plus size={16} />} onClick={openCreate}>{t('collections.new')}</Button>}
+        actions={(
+          <div className="flex flex-wrap items-center gap-2">
+            <Button icon={<Upload size={16} />} onClick={() => { void importBackupFromFile().then((r: { importedRecipes: number; importedCollections: number } | null) => { if (r) { toast.success(`Imported ${r.importedRecipes} recipe(s), ${r.importedCollections} collection(s).`); void refresh(); } }).catch((e: unknown) => toast.error(e instanceof Error ? e.message : 'Import failed.')); }}>Import</Button>
+            <Button icon={<Archive size={16} />} onClick={() => { void (async () => { try { const allRecipes = await loadRecipes(); const saved = await exportCollectionsAsZip(collections, allRecipes, 'rasoi-collections'); if (saved) toast.success('Collections backup exported.'); } catch (e) { toast.error(e instanceof Error ? e.message : 'Export failed.'); } })(); }}>Export all</Button>
+            <Button type="primary" icon={<Plus size={16} />} onClick={openCreate}>{t('collections.new')}</Button>
+          </div>
+        )}
       />
 
       <div className="rasoi-card rasoi-slide-up p-3 sm:p-4">

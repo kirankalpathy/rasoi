@@ -97,7 +97,7 @@ export default function RecipeCard({ recipe, onOpen, onEdit, onDelete, onRemove,
             {recipe.name}
           </h3>
         </div>
-        <RecipeTags recipe={recipe} className="mt-2" />
+        <RecipeTags recipe={recipe} className="mt-2" showUserTags={false} showAlsoKnownAs={false} />
 
         <div className="mt-auto flex items-center justify-end gap-1 pt-4" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
             {onEdit ? <EditButton onClick={() => (vegOnlyBlocked ? showVegOnlyBlocked() : onEdit(recipe))} /> : null}

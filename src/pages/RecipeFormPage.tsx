@@ -11,6 +11,7 @@ import { useToast } from '../components/common/toast/ToastProvider';
 import { useUnsavedChangesPrompt } from '../hooks/useUnsavedChangesPrompt';
 import MarkdownEditor from '../components/common/MarkdownEditor';
 import { getTagColorProps } from '../utils/color';
+import { formatQuantity, hasQuantityValue, normalizeQuantityInput } from '../utils/quantity';
 
 interface FormValues {
   name: string;
@@ -18,6 +19,7 @@ interface FormValues {
   course: Course;
   skillLevel: SkillLevel;
   tags?: string[];
+  alsoKnownAs?: string[];
   dietaryCategory: DietaryCategory;
 }
 
@@ -43,7 +45,7 @@ function emptyIngredientRow(): IngredientRow {
 }
 
 function hasIngredientContent(row: Ingredient): boolean {
-  return !!row.ingredient.trim() || row.quantity !== null || !!row.measure || !!row.comments.trim();
+  return !!row.ingredient.trim() || hasQuantityValue(row.quantity) || !!row.measure || !!row.comments.trim();
 }
 
 function ensureTrailingEmptyRow(rows: IngredientRow[], min = 1): IngredientRow[] {
@@ -102,6 +104,7 @@ export default function RecipeFormPage() {
   const { toast } = useToast();
   const [form] = Form.useForm<FormValues>();
   const watchedTags = Form.useWatch('tags', form) ?? [];
+  const watchedAlsoKnownAs = Form.useWatch('alsoKnownAs', form) ?? [];
   const watchedName = Form.useWatch('name', form) ?? '';
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
@@ -115,6 +118,7 @@ export default function RecipeFormPage() {
   const [cookTimeMinutes, setCookTimeMinutes] = useState<number>(0);
   const [servedWith, setServedWith] = useState<ServedWithItem[]>([]);
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
+  const [alsoKnownAsSuggestions, setAlsoKnownAsSuggestions] = useState<string[]>([]);
   const [allRecipes, setAllRecipes] = useState<Recipe[]>([]);
   const [ingredients, setIngredients] = useState<IngredientRow[]>(() => ensureTrailingEmptyRow([]));
   const [selectedIngredientIds, setSelectedIngredientIds] = useState<string[]>([]);
@@ -173,7 +177,7 @@ export default function RecipeFormPage() {
             setPrepTimeMinutes(existing.prepTimeMinutes ?? 0);
             setCookTimeMinutes(existing.cookTimeMinutes ?? 0);
             setServedWith(existing.servedWith ?? []);
-            setIngredients(ensureTrailingEmptyRow((existing.ingredients ?? []).map((r) => ({ ...r, id: rowId() }))));
+            setIngredients(ensureTrailingEmptyRow((existing.ingredients ?? []).map((r) => ({ ...r, id: rowId(), quantity: r.quantity === null || r.quantity === undefined || r.quantity === '' ? null : formatQuantity(r.quantity) }))));
             setSelectedIngredientIds([]);
             ingredientsHistoryRef.current = [];
             setCanUndoIngredients(false);
@@ -187,6 +191,7 @@ export default function RecipeFormPage() {
               course: existing.course,
               skillLevel: existing.skillLevel,
               tags: existing.tags ?? [],
+              alsoKnownAs: existing.alsoKnownAs ?? [],
               dietaryCategory: existing.dietaryCategory,
             });
           }
@@ -209,6 +214,7 @@ export default function RecipeFormPage() {
             course: Course.Other,
             skillLevel: SkillLevel.Beginner,
             tags: [],
+            alsoKnownAs: [],
             dietaryCategory: DietaryCategory.Other,
           });
         }
@@ -228,6 +234,8 @@ export default function RecipeFormPage() {
     const recent: string[] = [];
     const tagSeen = new Set<string>();
     const tags: string[] = [];
+    const akaSeen = new Set<string>();
+    const aka: string[] = [];
     for (const r of recipes) {
       const c = r.cuisine?.trim();
       if (c) {
@@ -242,9 +250,18 @@ export default function RecipeFormPage() {
         tagSeen.add(k);
         tags.push(tag);
       }
+      for (const n of r.alsoKnownAs ?? []) {
+        const name = n.trim();
+        if (!name) continue;
+        const k = name.toLowerCase();
+        if (akaSeen.has(k)) continue;
+        akaSeen.add(k);
+        aka.push(name);
+      }
     }
     setRecentCuisines(recent);
     setTagSuggestions(tags.sort((a, b) => a.localeCompare(b)));
+    setAlsoKnownAsSuggestions(aka.sort((a, b) => a.localeCompare(b)));
   };
 
   const handleDeleteCuisine = async (name: string) => {
@@ -693,7 +710,7 @@ export default function RecipeFormPage() {
   const handleSave = async () => {
     try {
       const values = await form.validateFields();
-      const invalidIngredient = ingredients.find((r) => !r.ingredient.trim() && (r.quantity !== null || !!r.measure || !!r.comments.trim()));
+      const invalidIngredient = ingredients.find((r) => !r.ingredient.trim() && (hasQuantityValue(r.quantity) || !!r.measure || !!r.comments.trim()));
       if (invalidIngredient) {
         toast.error(t('recipes.ingredientNameRequired'));
         return;
@@ -718,13 +735,14 @@ export default function RecipeFormPage() {
             course: values.course,
             skillLevel: values.skillLevel,
             tags: (values.tags ?? []).map((t) => String(t).trim().slice(0, 15)).filter(Boolean).slice(0, 3),
+            alsoKnownAs: (values.alsoKnownAs ?? []).map((t) => String(t).trim().slice(0, 40)).filter(Boolean).slice(0, 5),
             dietaryCategory: values.dietaryCategory,
             imageDataUrl,
             favourite: recipe?.favourite ?? false,
             servings: Math.max(1, Math.floor(servings || 1)),
             prepTimeMinutes: Math.min(180, Math.max(0, Math.floor(prepTimeMinutes || 0))),
             cookTimeMinutes: Math.min(360, Math.max(0, Math.floor(cookTimeMinutes || 0))),
-            ingredients: ingredients.filter(hasIngredientContent).map(({ id: _id, ...rest }) => rest),
+            ingredients: ingredients.filter(hasIngredientContent).map(({ id: _id, ...rest }) => ({ ...rest, quantity: normalizeQuantityInput(rest.quantity) })),
             steps: steps.filter(hasStepContent).map(({ id: _id, ...rest }) => rest),
             servedWith: servedWith.filter((x) => x.name.trim()).map((x) => (x.recipeId ? { recipeId: x.recipeId, name: x.name.trim() } : { name: x.name.trim() })),
           };
@@ -957,6 +975,69 @@ export default function RecipeFormPage() {
                   }}
                 />
               </Form.Item>
+
+              <Form.Item name="alsoKnownAs" label="Also known as" className="!mb-0 sm:col-span-2">
+                <Select
+                  mode="tags"
+                  allowClear
+                  showSearch={(watchedAlsoKnownAs?.length ?? 0) < 5}
+                  placeholder={(watchedAlsoKnownAs?.length ?? 0) >= 5 ? 'Maximum 5 names selected' : 'Add alternative names'}
+                  maxCount={5}
+                  getPopupContainer={(trigger) => trigger.parentElement ?? document.body}
+                  classNames={{ popup: { root: 'border border-rasoi-ink/10 dark:border-white/10 rounded-lg shadow-rasoi' } }}
+                  menuItemSelectedIcon={null}
+                  options={alsoKnownAsSuggestions.map((t) => ({ value: t, label: t }))}
+                  filterOption={(input, option) => String(option?.value ?? '').toLowerCase().includes(input.toLowerCase())}
+                  optionRender={(option) => {
+                    const val = String(option.value ?? '');
+                    const selected = (form.getFieldValue('alsoKnownAs') ?? []).some((t: string) => t.toLowerCase() === val.toLowerCase());
+                    return (
+                      <span className="inline-flex w-full items-center gap-2">
+                        <Checkbox checked={selected} tabIndex={-1} />
+                        <Tag {...getTagColorProps('default')} className="!m-0 !inline-flex !items-center !gap-1 !rounded-full !px-2 !py-0.5 !text-[0.6875rem]"><span>{val}</span></Tag>
+                      </span>
+                    );
+                  }}
+                  tagRender={(props) => {
+                    const { value, closable, onClose } = props;
+                    const tag = String(value ?? '').trim().slice(0, 40);
+                    if (!tag) return <></>;
+                    return (
+                      <Tag
+                        {...getTagColorProps('default')}
+                        closable={closable}
+                        onClose={onClose}
+                        className="!m-0.5 !inline-flex !items-center !gap-1 !rounded-full !px-2 !py-0.5 !text-[0.6875rem]"
+                      >
+                        <span>{tag}</span>
+                      </Tag>
+                    );
+                  }}
+                  onChange={(vals: string[]) => {
+                    const current = (form.getFieldValue('alsoKnownAs') ?? []) as string[];
+                    const normalized = vals
+                      .map((v) => String(v).trim().slice(0, 40).trim())
+                      .filter(Boolean);
+                    const next: string[] = [];
+                    const seen = new Set<string>();
+                    for (const t of current) {
+                      const k = t.toLowerCase();
+                      if (normalized.some((n) => n.toLowerCase() === k) && !seen.has(k)) {
+                        seen.add(k);
+                        next.push(t);
+                      }
+                    }
+                    for (const n of normalized) {
+                      const k = n.toLowerCase();
+                      if (!seen.has(k) && next.length < 5) {
+                        seen.add(k);
+                        next.push(n);
+                      }
+                    }
+                    form.setFieldValue('alsoKnownAs', next);
+                  }}
+                />
+              </Form.Item>
             </div>
               </div>
             <div className="md:flex md:h-full md:flex-col md:justify-center">
@@ -1139,6 +1220,7 @@ export default function RecipeFormPage() {
                         </th>
                         <th className="w-8 px-1.5 py-1.5">#</th>
                         <th className="px-1.5 py-1.5">Ingredient</th>
+                        <th className="w-16 px-1.5 py-1.5 text-center">Optional</th>
                         <th className="w-16 px-1.5 py-1.5">Qty</th>
                         <th className="w-28 px-1.5 py-1.5">Measure</th>
                         <th className="px-1.5 py-1.5">Comments</th>
@@ -1186,14 +1268,30 @@ export default function RecipeFormPage() {
                               />
                             </div>
                           </td>
+                          <td className="px-1.5 py-1 text-center">
+                            <Tooltip title="Optional ingredient">
+                              <Checkbox
+                                checked={row.isOptional === true}
+                                onChange={(e) => updateIngredient(idx, { isOptional: e.target.checked })}
+                                aria-label={`Mark ingredient ${idx + 1} as optional`}
+                                tabIndex={-1}
+                              />
+                            </Tooltip>
+                          </td>
                           <td className="px-1.5 py-1">
-                            <InputNumber
+                            <Input
                               size="small"
-                              value={row.quantity}
-                              min={0}
-                              controls={false}
+                              value={row.quantity === null || row.quantity === undefined ? '' : String(row.quantity)}
                               className="!w-full"
-                              onChange={(v) => updateIngredient(idx, { quantity: typeof v === 'number' ? v : null })}
+                              inputMode="decimal"
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                updateIngredient(idx, { quantity: raw === '' ? null : raw });
+                              }}
+                              onBlur={(e) => {
+                                const formatted = formatQuantity(e.target.value);
+                                updateIngredient(idx, { quantity: formatted === '' ? null : formatted });
+                              }}
                             />
                           </td>
                           <td className="px-1.5 py-1">
@@ -1221,21 +1319,15 @@ export default function RecipeFormPage() {
                               onChange={(v) => updateIngredient(idx, { measure: (v as Ingredient['measure']) ?? '' })}
                               onKeyDown={(e) => {
                                 if (e.key === 'Tab' && !e.shiftKey) {
-                                  const root = e.currentTarget as HTMLElement;
-                                  const clearBtn = root.closest('.ant-select')?.querySelector<HTMLElement>('.ant-select-clear');
-                                  if (clearBtn && document.activeElement === clearBtn) {
-                                    e.preventDefault();
-                                    const focusables = Array.from(document.querySelectorAll<HTMLElement>('input,button,select,textarea,[tabindex]:not([tabindex="-1"])')).filter((el) => !el.closest('.ant-select-clear') && !(el as HTMLInputElement | HTMLButtonElement | HTMLSelectElement | HTMLTextAreaElement).disabled);
-                                    const idx = focusables.indexOf(clearBtn);
-                                    const next = focusables[idx + 1];
-                                    if (next) next.focus();
-                                  }
+                                  e.preventDefault();
+                                  document.getElementById(`ingredient-comments-${row.id}`)?.focus();
                                 }
                               }}
                             />
                           </td>
                           <td className="px-1.5 py-1">
                             <Input
+                              id={`ingredient-comments-${row.id}`}
                               size="small"
                               value={row.comments}
                               onChange={(e) => updateIngredient(idx, { comments: e.target.value })}
@@ -1458,13 +1550,13 @@ export default function RecipeFormPage() {
             </section>
           </div>
         </Form>
+      </div>
 
-        <div className="sticky bottom-0 z-10 -mx-4 -mb-4 mt-6 flex items-center justify-end gap-2 border-t border-rasoi-ink/10 bg-rasoi-paper/95 px-4 py-3 backdrop-blur dark:border-white/10 dark:bg-rasoi-role-surface/95 sm:-mx-5 sm:-mb-5 sm:px-5">
-          <Button onClick={() => navigate(-1)}>{t('common.cancel')}</Button>
-          <Button type="primary" loading={saving} onClick={() => void handleSave()}>
-            {isEdit ? t('common.save') : t('common.create')}
-          </Button>
-        </div>
+      <div className="sticky bottom-2 z-20 mt-4 flex items-center justify-end gap-2 rounded-xl border border-rasoi-ink/10 bg-rasoi-paper/95 px-4 py-3 shadow-rasoi backdrop-blur dark:border-white/10 dark:bg-rasoi-role-surface/95 sm:px-5">
+        <Button onClick={() => navigate(-1)}>{t('common.cancel')}</Button>
+        <Button type="primary" loading={saving} onClick={() => void handleSave()}>
+          {isEdit ? t('common.save') : t('common.create')}
+        </Button>
       </div>
     </div>
   );

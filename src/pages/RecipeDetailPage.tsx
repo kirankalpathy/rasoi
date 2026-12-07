@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, App, Button, Spin, Tooltip } from 'antd';
-import { AlertTriangle, ChefHat, Clock, Download, Heart, HeartCrack, Link2, Minus, Play, Plus, ShoppingBasket, Star, Undo2, Users } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { AlertTriangle, Archive, ChefHat, Clock, Download, Heart, HeartCrack, Link2, Minus, Play, Plus, ShoppingBasket, Star, Undo2, Users } from 'lucide-react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader';
 import { useI18n } from '../i18n';
 import { setCookModeActive } from '../utils/cookMode';
 import { subscribeDb } from '../services/dbEvents';
 import { deleteRecipe, getRecipe, loadRecipes, restoreRecipe, toggleFavourite } from '../services/recipes';
-import { exportRecipePdf } from '../services/recipeExport';
+import { downloadRecipePdfReact } from '../services/recipePdf';
+import { exportRecipeAsYaml } from '../services/backup';
 import type { Recipe } from '../types/recipe';
 import { useToast } from '../components/common/toast/ToastProvider';
 import { MEASURE_OPTIONS } from '../config/recipeConfig';
 import { formatDurationMinutes } from '../utils/time';
+import { scaleQuantity } from '../utils/quantity';
 import MarkdownText from '../components/common/MarkdownText';
 import FoodLabelIndicator, { dietaryCategoryToFoodLabel } from '../components/common/FoodLabelIndicator';
 import ImagePreview from '../components/common/ImagePreview';
@@ -21,25 +23,33 @@ import DeleteButton from '../components/common/DeleteButton';
 import IconButton from '../components/common/IconButton';
 import StatCard from '../components/common/StatCard';
 
-function scaleQuantity(value: number | null, factor: number): string {
-  if (value === null || !Number.isFinite(value)) return '';
-  const scaled = value * factor;
-  const rounded = Math.round(scaled * 100) / 100;
-  return Number.isInteger(rounded) ? String(rounded) : String(rounded).replace(/\.0+$|(?<=\.\d*[1-9])0+$/g, '');
-}
-
 export default function RecipeDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { t } = useI18n();
   const navigate = useNavigate();
+  const location = useLocation();
+  const isPrintView = location.pathname.endsWith('/print');
   const { toast } = useToast();
   const { modal } = App.useApp();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [exporting, setExporting] = useState(false);
+  const [printing, setPrinting] = useState(false);
   const [allRecipes, setAllRecipes] = useState<Recipe[]>([]);
   const [displayServings, setDisplayServings] = useState<number>(1);
+
+  const handlePrintPdf = async () => {
+    if (!recipe) return;
+    try {
+      setPrinting(true);
+      const saved = await downloadRecipePdfReact(recipe);
+      if (saved) toast.success('PDF exported.');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed to export PDF.');
+    } finally {
+      setPrinting(false);
+    }
+  };
 
   const refresh = useCallback(async () => {
     if (!id) return;
@@ -68,18 +78,6 @@ export default function RecipeDetailPage() {
     if (recipe) setDisplayServings(Math.max(1, recipe.servings || 1));
   }, [recipe?.id, recipe?.servings]);
 
-  const handleExportPdf = async () => {
-    if (!recipe || exporting) return;
-    setExporting(true);
-    try {
-      const saved = await exportRecipePdf(recipe);
-      if (saved) toast.success(`${recipe.name} exported as PDF`);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Could not export recipe as PDF.');
-    } finally {
-      setExporting(false);
-    }
-  };
 
   const baseServings = Math.max(1, recipe?.servings || 1);
   const servingsFactor = displayServings / baseServings;
@@ -96,6 +94,8 @@ export default function RecipeDetailPage() {
     });
   }, [recipe, servingsFactor]);
 
+  // Print route kept as clean view; PDF export uses html2pdf library via Print PDF button.
+
   if (loading) return <div className="grid place-items-center p-10"><Spin /></div>;
   if (error) return <Alert type="error" showIcon title={error} />;
   if (!recipe) return <Alert type="warning" showIcon title={t('recipes.notFound', { recipe: id ?? '' })} />;
@@ -103,13 +103,21 @@ export default function RecipeDetailPage() {
   const foodLabel = dietaryCategoryToFoodLabel(recipe.dietaryCategory);
 
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4 ${isPrintView ? 'mx-auto max-w-[1100px] p-6 sm:p-8 print:p-0' : ''}`} data-print-recipe>
+      {isPrintView ? (
+        <div className="mb-2 flex items-center justify-between gap-3 print:hidden">
+          <Button onClick={() => navigate(`/recipes/${id}`)}>{t('common.back')}</Button>
+          <IconButton type="primary" icon={<Download size={16} />} tooltip="Download" ariaLabel="Download" disabled={printing} onClick={() => void handlePrintPdf()} />
+        </div>
+      ) : null}
+      {!isPrintView ? (
       <PageHeader
         eyebrow={t('nav.group.library')}
         actions={(
           <>
             <Button type="primary" icon={<Play size={16} />} onClick={() => { setCookModeActive(true); navigate(`/recipes/${recipe.id}/cook`); }}>{t('cookMode.title')}</Button>
-            <Button icon={<Download size={16} />} loading={exporting} onClick={() => void handleExportPdf()}>{t('recipes.exportPdf')}</Button>
+            <IconButton icon={<Download size={16} />} tooltip="Download" ariaLabel="Download" disabled={printing} onClick={() => void handlePrintPdf()} />
+            <IconButton icon={<Archive size={16} />} tooltip="Backup (YAML)" ariaLabel="Backup recipe" onClick={() => { void exportRecipeAsYaml(recipe).then((saved: boolean) => { if (saved) toast.success('Recipe backup exported.'); }).catch((e: unknown) => toast.error(e instanceof Error ? e.message : 'Failed to export backup.')); }} />
             <EditButton type="default" size="middle" iconSize={16} onClick={() => navigate(`/recipes/${recipe.id}/edit`)} />
             <DeleteButton
               type="default"
@@ -154,6 +162,7 @@ export default function RecipeDetailPage() {
           </>
         )}
       />
+      ) : null}
 
       <div className="rasoi-card p-4 sm:p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -166,7 +175,7 @@ export default function RecipeDetailPage() {
             </h1>
             <RecipeTags recipe={recipe} className="mt-2 flex flex-wrap gap-1.5" />
           </div>
-          <div className="flex justify-center sm:justify-end">
+          <div className="flex justify-center sm:justify-end" data-print-image>
             <ImagePreview
               src={recipe.imageDataUrl}
               name={recipe.name}
@@ -237,6 +246,7 @@ export default function RecipeDetailPage() {
                           </Tooltip>
                         ) : null}
                         <span className="min-w-0 text-[15px] leading-6">{row.ingredient || '—'}</span>
+                        {row.isOptional ? <span className="inline-flex shrink-0 items-center self-center rounded-full border border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0 text-[9px] font-medium uppercase leading-4 tracking-wide text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-300">Optional</span> : null}
                       </div>
                       {row.comments ? <div className="mt-0.5 text-xs font-normal leading-4 text-rasoi-ink/50 dark:text-white/45">{row.comments}</div> : null}
                     </td>

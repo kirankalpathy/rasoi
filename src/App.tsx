@@ -27,6 +27,7 @@ const router = createHashRouter(
   createRoutesFromElements(
     <>
       <Route path="recipes/:id/cook" element={<RecipeCookModePage />} errorElement={<RouteErrorBoundary />} />
+      <Route path="recipes/:id/print" element={<RecipeDetailPage />} errorElement={<RouteErrorBoundary />} />
       <Route element={<Layout />} errorElement={<RouteErrorBoundary />}>
         <Route index element={<HomePage />} />
         <Route path="recipes" element={<RecipesPage />} />

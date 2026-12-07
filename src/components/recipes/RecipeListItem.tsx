@@ -55,7 +55,7 @@ export default function RecipeListItem({ recipe, onOpen, onEdit, onDelete, onRem
             {recipe.name}
           </span>
         </div>
-        <RecipeTags recipe={recipe} className="mt-1" />
+        <RecipeTags recipe={recipe} className="mt-1" showUserTags={false} showAlsoKnownAs={false} />
       </div>
       <div className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
         {onMoveUp || onMoveDown ? (

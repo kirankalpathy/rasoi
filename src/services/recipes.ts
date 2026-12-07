@@ -1,5 +1,6 @@
 import { DEFAULT_CUISINES } from '../config/recipeConfig';
 import { Course, DietaryCategory, Measure, SkillLevel, type Ingredient, type Recipe, type RecipeInput, type RecipeStep, type ServedWithItem } from '../types/recipe';
+import { normalizeQuantityInput, hasQuantityValue } from '../utils/quantity';
 import { allRecords, deleteRecord, getRecord, putRecord } from './sqlite';
 import { removeRecipeFromAllCollections } from './collections';
 
@@ -13,15 +14,16 @@ function normalizeIngredient(raw: unknown): Ingredient | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Partial<Ingredient>;
   const ingredient = typeof r.ingredient === 'string' ? r.ingredient : '';
-  const quantity = typeof r.quantity === 'number' && Number.isFinite(r.quantity) ? r.quantity : null;
+  const quantity = normalizeQuantityInput(r.quantity as string | number | null | undefined);
   const measureValues = new Set<string>(Object.values(Measure).map((m) => m.value));
   const rawMeasure = typeof r.measure === 'string' ? r.measure : '';
   const legacyMeasureMap: Record<string, string> = { piece: Measure.Piece.value, clove: Measure.Clove.value, pack: Measure.Packet.value, mg: Measure.Gram.value, l: Measure.Liter.value };
   const mappedMeasure = measureValues.has(rawMeasure) ? (rawMeasure as Measure) : (legacyMeasureMap[rawMeasure] ?? '');
   const comments = typeof r.comments === 'string' ? r.comments : '';
   const isMainIngredient = r.isMainIngredient === true;
-  if (!ingredient.trim() && quantity === null && !mappedMeasure && !comments.trim()) return null;
-  return { ingredient, quantity, measure: mappedMeasure as Measure, isMainIngredient, comments };
+  const isOptional = (r as any).isOptional === true;
+  if (!ingredient.trim() && !hasQuantityValue(quantity) && !mappedMeasure && !comments.trim()) return null;
+  return { ingredient, quantity, measure: mappedMeasure as Measure, isMainIngredient, isOptional, comments };
 }
 
 function normalizeIngredients(raw: unknown): Ingredient[] {
@@ -91,6 +93,23 @@ function normalizeTags(raw: unknown): string[] {
   return out;
 }
 
+function normalizeAlsoKnownAs(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const name = item.trim().slice(0, 40).trim();
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(name);
+    if (out.length >= 5) break;
+  }
+  return out;
+}
+
 function normalizeRecipe(raw: Partial<Recipe> | null | undefined): Recipe | null {
   if (!raw || typeof raw !== 'object') return null;
   if (typeof raw.id !== 'string' || !raw.id) return null;
@@ -115,6 +134,7 @@ function normalizeRecipe(raw: Partial<Recipe> | null | undefined): Recipe | null
     steps: normalizeSteps((raw as any).steps),
     servedWith: normalizeServedWith((raw as any).servedWith),
     tags: normalizeTags((raw as any).tags),
+    alsoKnownAs: normalizeAlsoKnownAs((raw as any).alsoKnownAs),
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
   };
@@ -196,9 +216,25 @@ function sanitizeTags(tags: string[] | undefined): string[] {
   return out;
 }
 
+function sanitizeAlsoKnownAs(items: string[] | undefined): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of items ?? []) {
+    if (typeof item !== 'string') continue;
+    const name = item.trim().slice(0, 40).trim();
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(name);
+    if (out.length >= 5) break;
+  }
+  return out;
+}
+
 export async function createRecipe(input: RecipeInput): Promise<Recipe> {
   const now = new Date().toISOString();
-  const recipe: Recipe = { ...input, ingredients: sanitizeIngredients(input.ingredients), steps: sanitizeSteps(input.steps), servedWith: sanitizeServedWith(input.servedWith), tags: sanitizeTags((input as any).tags), id: uid(), createdAt: now, updatedAt: now };
+  const recipe: Recipe = { ...input, ingredients: sanitizeIngredients(input.ingredients), steps: sanitizeSteps(input.steps), servedWith: sanitizeServedWith(input.servedWith), tags: sanitizeTags((input as any).tags), alsoKnownAs: sanitizeAlsoKnownAs((input as any).alsoKnownAs), id: uid(), createdAt: now, updatedAt: now };
   await putRecord('recipes', recipe.id, recipe, recipeExtra(recipe));
   // ensure cuisine exists
   if (recipe.cuisine.trim()) await addCuisine(recipe.cuisine);
@@ -208,7 +244,7 @@ export async function createRecipe(input: RecipeInput): Promise<Recipe> {
 export async function updateRecipe(id: string, input: RecipeInput): Promise<Recipe | null> {
   const existing = await getRecipe(id);
   if (!existing) return null;
-  const updated: Recipe = { ...existing, ...input, ingredients: sanitizeIngredients(input.ingredients), steps: sanitizeSteps(input.steps), servedWith: sanitizeServedWith(input.servedWith), tags: sanitizeTags((input as any).tags), id: existing.id, createdAt: existing.createdAt, updatedAt: new Date().toISOString() };
+  const updated: Recipe = { ...existing, ...input, ingredients: sanitizeIngredients(input.ingredients), steps: sanitizeSteps(input.steps), servedWith: sanitizeServedWith(input.servedWith), tags: sanitizeTags((input as any).tags), alsoKnownAs: sanitizeAlsoKnownAs((input as any).alsoKnownAs), id: existing.id, createdAt: existing.createdAt, updatedAt: new Date().toISOString() };
   await putRecord('recipes', updated.id, updated, recipeExtra(updated));
   if (updated.cuisine.trim()) await addCuisine(updated.cuisine);
   return updated;

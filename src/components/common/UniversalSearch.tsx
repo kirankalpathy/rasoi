@@ -12,7 +12,6 @@ import type { Collection } from '../../types/collection';
 import { cn } from '../../utils/cn';
 import FoodLabelIndicator, { dietaryCategoryToFoodLabel } from '../common/FoodLabelIndicator';
 import { matchScore } from '../../utils/search';
-import RecipeTags from '../recipes/RecipeTags';
 import ImagePreview from '../common/ImagePreview';
 
 interface SearchOption {
@@ -24,6 +23,7 @@ interface SearchOption {
   dietaryCategory?: string;
   skillLevel?: string;
   tags: string[];
+  alsoKnownAs: string[];
   imageDataUrl?: string | null;
   searchText: string;
 }
@@ -39,6 +39,7 @@ export default function UniversalSearch({ className }: UniversalSearchProps) {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [query, setQuery] = useState('');
+  const [dropdownOpen, setDropdownOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -53,6 +54,21 @@ export default function UniversalSearch({ className }: UniversalSearchProps) {
     return subscribeDb(() => { void refresh(); });
   }, []);
 
+  useEffect(() => {
+    const onSearch = (e: Event) => {
+      const detail = (e as CustomEvent<{ query?: string }>).detail;
+      const next = typeof detail?.query === 'string' ? detail.query : '';
+      setQuery(next);
+      setDropdownOpen(next.trim().length >= 3);
+      window.requestAnimationFrame(() => {
+        const input = containerRef.current?.querySelector('input');
+        input?.focus();
+      });
+    };
+    window.addEventListener('rasoi:search', onSearch as EventListener);
+    return () => window.removeEventListener('rasoi:search', onSearch as EventListener);
+  }, []);
+
   const allRecipeOptions = useMemo<SearchOption[]>(() => {
     return recipes.map((r) => ({
       value: `recipe:${r.id}`,
@@ -63,8 +79,9 @@ export default function UniversalSearch({ className }: UniversalSearchProps) {
       dietaryCategory: r.dietaryCategory || undefined,
       skillLevel: r.skillLevel || undefined,
       tags: r.tags ?? [],
+      alsoKnownAs: r.alsoKnownAs ?? [],
       imageDataUrl: r.imageDataUrl ?? null,
-      searchText: [r.name, r.cuisine, r.course, r.dietaryCategory, r.skillLevel, ...(r.tags ?? []), ...(r.ingredients ?? []).map((i) => i.ingredient)].filter(Boolean).join(' '),
+      searchText: [r.name, r.cuisine, r.course, r.dietaryCategory, r.skillLevel, ...(r.tags ?? []), ...(r.alsoKnownAs ?? []), ...(r.ingredients ?? []).map((i) => i.ingredient)].filter(Boolean).join(' '),
     }));
   }, [recipes]);
 
@@ -84,13 +101,28 @@ export default function UniversalSearch({ className }: UniversalSearchProps) {
   }, [collections, recipes]);
 
   const filteredRecipes = useMemo(() => {
-    const q = query.trim();
+    const q = query.trim().toLowerCase();
     if (!q) return [];
+    const rank = (text: string) => {
+      const t = text.toLowerCase().trim();
+      if (!t) return 0;
+      if (t === q) return 1000;
+      if (t.startsWith(q)) return 900;
+      if (t.includes(q)) return 800;
+      const score = matchScore(q, t);
+      return score > 0 ? score * 100 : 0; // fuzzy tiers, alphabetical tie-break below
+    };
     return allRecipeOptions
       .filter((o) => !cookSettings.vegOnly || dietaryCategoryToFoodLabel(o.dietaryCategory ?? '') === 'veg')
-      .map((o) => ({ option: o, score: matchScore(q, o.searchText) }))
+      .map((o) => {
+        const nameRank = rank(o.label);
+        const akaRank = Math.max(0, ...(o.alsoKnownAs ?? []).map((a) => rank(a)));
+        const textRank = matchScore(q, o.searchText) * 50;
+        const score = Math.max(nameRank, akaRank, textRank);
+        return { option: o, score, nameRank, akaRank };
+      })
       .filter((x) => x.score > 0)
-      .sort((a, b) => b.score - a.score)
+      .sort((a, b) => b.score - a.score || b.nameRank - a.nameRank || b.akaRank - a.akaRank || a.option.label.localeCompare(b.option.label))
       .slice(0, 8)
       .map((x) => x.option);
   }, [allRecipeOptions, query, cookSettings.vegOnly]);
@@ -132,11 +164,7 @@ export default function UniversalSearch({ className }: UniversalSearchProps) {
                     {foodLabel ? <span className="mt-0.5 shrink-0"><FoodLabelIndicator state={foodLabel} size={14} /></span> : null}
                     <div className="min-w-0 whitespace-normal break-words text-sm font-medium leading-5 text-rasoi-role-text">{o.label}</div>
                   </div>
-                  <RecipeTags
-                    recipe={{ dietaryCategory: o.dietaryCategory, course: o.course, cuisine: o.cuisine ?? '', skillLevel: o.skillLevel, tags: o.tags } as Recipe}
-                    size="sm"
-                    className="mt-1"
-                  />
+
                 </div>
               </div>
             ),
@@ -189,7 +217,9 @@ export default function UniversalSearch({ className }: UniversalSearchProps) {
       <AutoComplete
         value={query}
         options={options}
-        onSearch={setQuery}
+        open={dropdownOpen && query.trim().length >= 3 && options.length > 0}
+        onOpenChange={(open) => setDropdownOpen(open)}
+        onSearch={(v) => { setQuery(v); setDropdownOpen(v.trim().length >= 3); }}
         onSelect={handleSelect}
         onChange={handleChange}
         style={{ width: '100%' }}
