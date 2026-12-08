@@ -2,7 +2,7 @@
   "name": "rasoi",
   "private": true,
   "version": "2.1.0",
-  "build": "261129.0",
+  "build": "261208.0",
   "versionChannel": "dev",
   "type": "module",
   "scripts": {

@@ -1,6 +1,8 @@
 import { Tag } from 'antd';
 import pkg from '../../../package.json';
+import releaseNotes from '../../../RELEASE-NOTES.md?raw';
 import { useI18n } from '../../i18n';
+import ReleaseNotesMarkdown from '../common/ReleaseNotesMarkdown';
 
 export default function AboutCard() {
   const { t } = useI18n();
@@ -27,7 +29,7 @@ export default function AboutCard() {
           <span className="text-sm font-medium text-rasoi-ink/85 dark:text-white/85">{t('settings.about.build')}</span>
           <span className="font-mono text-sm text-rasoi-ink/80 dark:text-white/80">{build || '—'}</span>
         </div>
-        <div className="flex items-center justify-between gap-4 py-3 last:pb-0">
+        <div className="flex items-center justify-between gap-4 py-3">
           <span className="text-sm font-medium text-rasoi-ink/85 dark:text-white/85">{t('settings.about.channel')}</span>
           {channelLabel ? (
             <Tag
@@ -39,6 +41,14 @@ export default function AboutCard() {
           ) : (
             <span className="text-sm text-rasoi-ink/50 dark:text-white/45">—</span>
           )}
+        </div>
+        <div className="space-y-2 py-3 last:pb-0">
+          <label className="block text-sm font-medium text-rasoi-ink/85 dark:text-white/85">
+            {t('settings.about.releaseNotes')}
+          </label>
+          <div className="rounded-xl border border-rasoi-ink/10 bg-rasoi-shell/40 px-3 py-3 dark:border-white/10 dark:bg-white/[0.03]">
+            <ReleaseNotesMarkdown body={releaseNotes} className="max-h-72 overflow-auto pr-1 text-sm leading-6 text-rasoi-ink/75 dark:text-white/70" />
+          </div>
         </div>
       </div>
     </div>

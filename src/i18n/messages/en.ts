@@ -347,6 +347,7 @@ export const en = {
   'settings.about.version': 'Version',
   'settings.about.build': 'Build',
   'settings.about.channel': 'Channel',
+  'settings.about.releaseNotes': 'Release Notes',
   'settings.about.updates.title': 'Updates',
   'settings.about.updates.checking': 'Checking for updates…',
   'settings.about.updates.upToDate': 'You are currently on the latest version.',

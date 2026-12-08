@@ -34,6 +34,7 @@
 - Today’s meals support **Accept** / **Defer** / **Undo** status actions (stored in DB), with semantic status chips/counts and non-clickable resolved rows.
 - Overview shows a **Meals Planned (today)** stat card and a **Plan Meals** quick action.
 - Added **Storage → Optimize Storage** in Settings to review and clear past meal-plan records.
+- Added **Release Notes** view in Settings → About (rendered markdown).
 
 ### Search & UI
 - Universal search: tag click opens search with dropdown; removed tag chips from search dropdown results.
