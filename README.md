@@ -4,8 +4,10 @@
   <img src="public/rasoi-wordmark-color.svg" width="220" alt="Rasoi">
 </picture>
 
-# Rasoi
+[![Latest Release](https://img.shields.io/github/v/release/kirankalpathy/rasoi)](https://github.com/kirankalpathy/rasoi/releases/latest) 
+[![Build Status](https://github.com/kirankalpathy/rasoi/actions/workflows/build-release.yml/badge.svg?branch=main)](https://github.com/kirankalpathy/rasoi/actions/workflows/build-release.yml)
 
+# Rasoi
 **The Heart of Your Home Kitchen.**
 
 Rasoi is a personal recipe app for your desktop that helps you **save recipes, stay organized, plan meals, and cook with confidence**.
