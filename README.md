@@ -8,225 +8,186 @@
 
 **The Heart of Your Home Kitchen.**
 
-Rasoi is a local-first desktop recipe app for collecting, organizing, and cooking from your personal recipes. Your data stays on your device in a local SQLite database — no cloud account, no lock-in.
+Rasoi is a personal recipe app for your desktop that helps you **save recipes, stay organized, plan meals, and cook with confidence**.
+
+It’s designed to feel calm and simple — like your own digital recipe notebook.
+
+- **Private by default:** your recipes stay on your device.
+- **No account needed:** just open the app and start cooking.
+- **Made for real kitchen use:** from saving a recipe to planning your week and following steps in Cook Mode.
 
 ---
 
-## Table of Contents
+## What you can do with Rasoi
 
-- [Features](#features)
-- [Cook Mode](#cook-mode)
-- [Tech Stack](#tech-stack)
-- [Getting Started](#getting-started)
-- [Development Scripts](#development-scripts)
-- [Build & Release](#build--release)
-- [Data & Privacy](#data--privacy)
-- [Project Structure](#project-structure)
-- [Contributing / Development Guidelines](#contributing--development-guidelines)
-- [License](#license)
+### 1) Save recipes beautifully
 
----
+Keep all your recipe details in one place:
 
-## Features
+- Recipe name, photo, cuisine, course, category, and skill level
+- Prep time, cook time, and servings
+- Ingredients with quantities (including fractions/ranges like `1/2`, `1 1/2`, `3-4`)
+- Mark ingredients as **Optional** or **Star Ingredient**
+- Step-by-step method
+- Tags and “Also known as” names
+- “Served with” suggestions (including links to other recipes)
 
-### Recipe management
-- **Create and edit recipes** with name, image, cuisine, course, dietary category, skill level, servings/yield, prep/cook time, ingredients, and step-by-step method.
-- **Rich ingredients**: quantity, measure, comments, and **Star Ingredient** marking (up to 3).
-- **Method steps**: clear step ordering, markdown-capable instructions, and substep support.
-- **Served With**: add multiple served-with items as linked recipes or free text; linked recipes open directly from recipe detail.
-- **Validation and safeguards**: required-field validation, delete confirmation, undo/restore toast flow, unsaved-change confirmation, and helpful time warnings.
+Rasoi also helps prevent mistakes with helpful confirmations (like unsaved changes and delete confirmations).
 
-### Organize and discover
-- **Browse recipes** in a responsive card/list experience with search, filters, sort, group, and pagination.
-- **Grouping**: group recipes by fields like Skill Level/Course with group chips/counts and per-group pagination.
-- **Persisted view state** so your browsing preferences are retained.
-- **Favourites** for quick access to go-to recipes.
-- **Collections** to group recipes by occasion, cuisine, meal plan, or any personal system.
-- **Veg Only mode**: global toggle to focus on veg recipes across the app.
+### 2) Find recipes quickly
 
-### Cook with confidence
-- **Recipe detail view**: clean layout with key metadata, tags, ingredients, served-with items, and method.
-- **Cook Mode**: immersive, hands-free cooking flow (see [Cook Mode](#cook-mode)).
-- **PDF export**: export a recipe as a beautifully formatted PDF for printing or sharing, including ingredients, method, served-with, and brand styling.
+When your collection grows, Rasoi makes it easy to find what you want.
 
-### Personalize
-- **Appearance settings**: light/dark/system theme, font size, bold text, and display preferences.
-- **Global settings application**: appearance preferences are applied consistently across the app.
-- **Local-first by default**: fast startup and private data storage on your machine.
+- Search recipes quickly
+- Filter and sort your recipe list
+- Switch between **grid** and **list** views
+- Group recipes (for example by category/course/skill/cuisine)
+- Mark favourites for quick access
 
-### Desktop updates
-- **In-app updates** in the installed desktop app: check for updates, download/install, view progress, and restart when ready.
-- **About information**: version, build, and channel visible in Settings.
+### 3) Organize with Collections
 
----
+Create collections for the way you cook.
 
-## Cook Mode
+Examples:
+- Weeknight Dinners
+- Family Favourites
+- Festival Specials
+- Quick Breakfasts
 
-Cook Mode is Rasoi’s hands-free, immersive cooking experience designed to keep you focused while you cook.
+You can add recipes to collections, favourite collections, and browse them in a clean grid/list layout.
 
-- **Launch**: open a recipe and click **Cook Mode**.
-- **Intro screen**: shows recipe image/name, a Cook Mode badge, and **Get Started**. A note explains that the timer starts when you begin.
-- **Ingredients checklist**: review ingredients one by one, tap to check them off, and see Star Ingredients clearly marked. Long lists scroll inside the checklist area.
-- **Step-by-step cooking**: view one method step at a time with large, readable text and progress tracking. The Rasoi wordmark appears above the recipe name on cooking slides.
-- **Navigation**: use on-screen Previous/Next controls or keyboard arrows/Enter; Esc requests exit.
-- **Cook timer**: elapsed cook time is shown alongside the current clock; it runs during cooking, pulses while active, and freezes on completion.
-- **Stay awake**: optional Screen Wake Lock toggle (default on) helps keep your screen awake while cooking; falls back gracefully if unsupported.
-- **Theme and font controls**: switch light/dark and adjust font size during Cook Mode without leaving the flow.
-- **Safe exit**: exiting asks for confirmation so you don’t accidentally leave mid-cook.
-- **Completion**: shows a finish screen with recipe name and total time taken, with options to go back to the recipe or cook again.
+### 4) Plan meals ahead (Meal Planner)
 
----
+The **Meal Planner** helps you plan what to cook.
 
-## Tech Stack
+- View by **Day** or **Week**
+- Plan meals up to a month in advance
+- View past plans (without editing them)
+- Add meals to slots like **Breakfast, Lunch, Dinner, Snack**, etc.
+- Search and pick recipes easily
+- Remove or reorganize planned meals
+- Delete a meal, a slot, or a full day plan
 
-- **Desktop shell**: [Tauri 2](https://tauri.app/)
-- **Frontend**: [React 19](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/)
-- **Build tool**: [Vite](https://vite.dev/)
-- **UI**: [Ant Design](https://ant.design/) + [Tailwind CSS](https://tailwindcss.com/)
-- **Icons**: [Lucide React](https://lucide.dev/)
-- **Dates/time utilities**: [dayjs](https://day.js.org/)
-- **Local database**: SQLite via [`@tauri-apps/plugin-sql`](https://tauri.app/plugin/sql/)
-- **PDF export**: [jsPDF](https://github.com/parallax/jsPDF) + [jspdf-autotable](https://github.com/simonbengtsson/jsPDF-AutoTable)
-- **Desktop updater**: [`@tauri-apps/plugin-updater`](https://tauri.app/plugin/updater/)
+#### Today’s meal tracking
+For today’s plan, you can:
+- Mark a meal as **Accepted** (prepared)
+- Mark a meal as **Deferred**
+- **Undo** if you clicked by mistake
 
----
+Rasoi shows clear status colors and counts so you can see what’s done and what’s left.
 
-## Getting Started
+### 5) Cook with focus (Cook Mode)
 
-### Prerequisites
+**Cook Mode** gives you a step-by-step cooking view so you can stay focused in the kitchen.
 
-- [Node.js](https://nodejs.org/) (LTS recommended)
-- [Rust](https://www.rust-lang.org/tools/install) (stable)
-- Tauri platform prerequisites for your OS: [Tauri prerequisites](https://tauri.app/start/prerequisites/)
+- Start Cook Mode from any recipe
+- See an ingredients checklist before you begin
+- Follow one step at a time
+- Track cooking time
+- Use Next/Previous controls (and keyboard navigation)
+- Keep screen awake (when supported)
+- Adjust theme/font size while cooking
 
-### Install dependencies
+It also asks before exiting, so you don’t accidentally leave mid-cooking.
 
-```bash
-npm install
-```
+### 6) Focus on Veg recipes (Veg Only mode)
 
-### Run in development (desktop)
+Turn on **Veg Only** mode when you want to see only vegetarian options.
 
-```bash
-npm run tauri:dev
-```
+- Non-veg recipes are greyed out where needed
+- A clear notice tells you when Veg Only mode is on
+- You can turn it off anytime
 
-### Run frontend only (web preview)
+### 7) Export and backup your recipes
 
-```bash
-npm run dev
-```
+#### PDF export
+You can export a recipe as a nicely formatted PDF to print or share.
 
-> Note: Tauri-native features (SQLite persistence, updater, native dialogs/plugins) are intended for the desktop app runtime.
+#### Backup & Restore (Experimental)
+You can also back up your recipe data and restore it later.
 
----
+- Export a single recipe or collection
+- Export everything as a backup file
+- Import backups back into Rasoi
 
-## Development Scripts
+This is useful if you want an extra copy of your recipes.
 
-| Command | Description |
-|---|---|
-| `npm run dev` | Start Vite dev server |
-| `npm run build` | Typecheck and build frontend |
-| `npm run preview` | Preview frontend production build |
-| `npm run typecheck` | Run TypeScript project typecheck (`tsc -b --pretty`) |
-| `npm run build:bump` | Increment internal build number in `package.json` |
-| `npm run tauri` | Run Tauri CLI |
-| `npm run tauri:dev` | Run desktop app in development |
-| `npm run tauri:build` | Build desktop app bundle |
+### 8) Personalize Rasoi
+
+Make Rasoi feel comfortable for you.
+
+- Light / Dark / System theme
+- Font/display settings for better readability
+- A clean Home page with quick actions and helpful stats
+
+### 9) Keep things tidy
+
+Rasoi includes a **Storage** option in Settings to clean up old meal-plan history when you no longer need it.
 
 ---
 
-## Build & Release
+## Quick Start
 
-### Local desktop build
+1. **Add your first recipe**  
+   Open **Recipes** and click **New Recipe**.
 
-```bash
-npm run build
-npm run tauri:build
-```
+2. **Organize it**  
+   Mark favourites or add it to a collection.
 
-### Versioning
+3. **Plan your meals**  
+   Open **Meal Planner** and add recipes to your day.
 
-Rasoi uses:
+4. **Start cooking**  
+   Open a recipe and click **Cook Mode**.
 
-- **App version** (`version`): semantic app release version (e.g., `2.0.0`) in `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml`.
-- **Build number** (`build`): internal build identifier in `package.json`, formatted as `<yymmdd>.<increment>`.
-
-Bump the build number:
-
-```bash
-npm run build:bump
-```
-
-### Release workflow
-
-- GitHub Actions workflow: `.github/workflows/build-release.yml`
-- The workflow builds desktop artifacts and supports updater metadata/signing when configured.
-- For updater releases, configure Tauri signing/public key and required repository secrets/endpoints as documented in Tauri updater docs.
-
-### Release checklist (manual)
-
-1. Update version/build and release notes.
-2. Run `npm run typecheck` and `npm run build`.
-3. Verify desktop app behavior (recipes, Cook Mode, export, settings, updates).
-4. Create/push release branch or tag as per your release process.
-5. Publish GitHub release artifacts.
+5. **Keep a backup** (optional but recommended)  
+   Export a PDF or create a backup from the app.
 
 ---
 
 ## Data & Privacy
 
-- **Local-first**: Rasoi stores recipe data locally on your device.
-- **SQLite database**: desktop app data is stored in the app data directory as `rasoi-notes.db`.
-- **No account required**: Rasoi does not require a cloud account for core recipe management.
-- **Exports**: PDF export is user-initiated; files are saved where you choose.
+Rasoi is built to be personal and private.
 
-> If you previously used an older Leaf Notes build, data does not auto-migrate because the app identifier/database name changed to Rasoi.
+- Your recipes are stored **on your device**
+- No account or login is required
+- Exports/backups are created only when you choose to
 
----
-
-## Project Structure
-
-```text
-Rasoi/
-├── public/                  # Static assets/icons
-├── scripts/                 # Build/release helper scripts
-├── src/                     # React frontend
-│   ├── components/          # Reusable UI components
-│   ├── config/              # App/recipe configuration
-│   ├── context/             # React contexts (settings, etc.)
-│   ├── i18n/                # Internationalization messages/provider
-│   ├── pages/               # Route pages (recipes, settings, Cook Mode)
-│   ├── services/            # Data/services (recipes, export, settings, updates)
-│   ├── theme/               # Theme/provider/AntD theme config
-│   ├── types/               # TypeScript types
-│   └── utils/               # Shared utilities
-├── src-tauri/               # Tauri/Rust desktop backend & config
-├── AGENTS.md                # Engineering/product conventions
-├── README.md
-└── RELEASE-NOTES.md
-```
+> Tip: If your recipes are important to you, create backups from time to time.
 
 ---
 
-## Contributing / Development Guidelines
+## Troubleshooting
 
-Please read [`AGENTS.md`](./AGENTS.md) before making changes. Key expectations include:
+### I can’t find a recipe
+- Try the search bar
+- Clear filters/grouping
+- Check if **Veg Only** mode is on
 
-- Keep changes **DRY**, remove dead code, and prefer clear naming.
-- **No hardcoded user-facing strings** — use i18n keys.
-- **No hardcoded colors** where theme tokens/utilities apply.
-- Keep UI responsive, accessible, and consistent with existing patterns.
-- Use TypeScript strict practices and avoid `any` unless justified.
-- Run checks before submitting:
+### A recipe is greyed out
+- **Veg Only** mode is probably enabled. Turn it off from the notice.
+
+### I can’t edit a meal plan day
+- Past days (and days outside the allowed planning range) can be viewed, but not edited.
+
+### I want to move my recipes to another device
+- Use **Backup & Restore** to export your data, then import it on the other device.
+
+---
+
+## For Developers (Optional)
+
+If you want to run Rasoi locally:
 
 ```bash
-npm run typecheck
-npm run build
+npm install
+npm run tauri:dev
 ```
+
+For more technical project details, see [`AGENTS.md`](./AGENTS.md) and [`RELEASE-NOTES.md`](./RELEASE-NOTES.md).
 
 ---
 
 ## License
 
-This project’s license is not currently specified in the repository. Add a `LICENSE` file if you intend to distribute it publicly.
+This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See [`LICENSE`](./LICENSE).
