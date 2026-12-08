@@ -1,4 +1,4 @@
-import { BookOpen, Heart, LayoutGrid, Settings, LibraryBig, type LucideIcon } from 'lucide-react';
+import { BookOpen, CalendarDays, Heart, LayoutGrid, Settings, LibraryBig, type LucideIcon } from 'lucide-react';
 import type { MessageKey } from '../i18n';
 
 export interface NavItem {
@@ -28,6 +28,12 @@ export const NAV_GROUPS: NavGroup[] = [
         label: 'nav.favourites',
         description: 'nav.favourites.description',
         icon: Heart,
+      },
+      {
+        path: '/meal-planner',
+        label: 'nav.mealPlanner',
+        description: 'nav.mealPlanner.description',
+        icon: CalendarDays,
       },
     ],
   },

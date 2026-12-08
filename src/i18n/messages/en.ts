@@ -18,6 +18,8 @@ export const en = {
   'nav.group.system': 'System',
   'nav.home': 'Home',
   'nav.home.description': 'Your recipe collection at a glance',
+  'nav.mealPlanner': 'Meal Planner',
+  'nav.mealPlanner.description': 'Plan meals for the week ahead',
   'nav.recipes': 'Recipes',
   'nav.recipes.description': 'Browse and manage recipes',
   'nav.collections': 'Collections',

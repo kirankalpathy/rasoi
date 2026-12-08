@@ -590,3 +590,53 @@ html.dark .ant-checkbox-wrapper.ant-checkbox-wrapper-disabled .ant-checkbox-labe
 .rasoi-universal-search-popup { z-index: 1200 !important; }
 .rasoi-universal-search-popup .ant-select-item { padding-inline: 8px !important; }
 .rasoi-universal-search-popup .ant-select-item-option-content { overflow: visible !important; white-space: normal !important; }
+
+/* Meal planner calendar */
+.rasoi-meal-calendar .ant-picker-content th:nth-child(1) {
+  color: #dc2626;
+}
+.dark .rasoi-meal-calendar .ant-picker-content th:nth-child(1) {
+  color: #f87171;
+}
+.rasoi-meal-calendar .rasoi-meal-cell {
+  position: relative;
+}
+.rasoi-meal-calendar .rasoi-meal-dot {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: #2D6A4F;
+  pointer-events: none;
+}
+.rasoi-meal-calendar .rasoi-meal-weeknum {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  font-size: 9px;
+  line-height: 1;
+  color: rgba(96, 92, 90, 0.55);
+  pointer-events: none;
+}
+.dark .rasoi-meal-calendar .rasoi-meal-weeknum {
+  color: rgba(255, 255, 255, 0.35);
+}
+.rasoi-meal-calendar .rasoi-meal-sunday-cell .rasoi-meal-dot {
+  background: #dc2626;
+}
+.rasoi-meal-calendar .rasoi-meal-sunday-cell .ant-picker-calendar-date-value {
+  color: #dc2626 !important;
+}
+.dark .rasoi-meal-calendar .rasoi-meal-sunday-cell .ant-picker-calendar-date-value {
+  color: #f87171 !important;
+}
+.rasoi-meal-calendar .rasoi-meal-week-cell .ant-picker-cell-inner.ant-picker-calendar-date {
+  background: var(--ant-color-primary-bg, rgba(45, 106, 79, 0.12));
+  border-radius: 6px;
+}
+.dark .rasoi-meal-calendar .rasoi-meal-week-cell .ant-picker-cell-inner.ant-picker-calendar-date {
+  background: rgba(106, 191, 138, 0.14);
+}

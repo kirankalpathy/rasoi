@@ -17,6 +17,7 @@ import RecipeCookModePage from './pages/RecipeCookModePage';
 import CollectionsPage from './pages/CollectionsPage';
 import CollectionDetailPage from './pages/CollectionDetailPage';
 import FavouritesPage from './pages/FavouritesPage';
+import MealPlannerPage from './pages/MealPlannerPage';
 import SettingsPage from './pages/SettingsPage';
 import { useI18n } from './i18n';
 import RouteErrorBoundary from './components/common/RouteErrorBoundary';
@@ -30,6 +31,7 @@ const router = createHashRouter(
       <Route path="recipes/:id/print" element={<RecipeDetailPage />} errorElement={<RouteErrorBoundary />} />
       <Route element={<Layout />} errorElement={<RouteErrorBoundary />}>
         <Route index element={<HomePage />} />
+        <Route path="meal-planner" element={<MealPlannerPage />} />
         <Route path="recipes" element={<RecipesPage />} />
         <Route path="recipes/new" element={<RecipeFormPage />} />
         <Route path="recipes/:id/edit" element={<RecipeFormPage />} />
