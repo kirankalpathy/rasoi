@@ -1,8 +1,12 @@
+import { App } from 'antd';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { Recipe } from '../../types/recipe';
 import { useI18n } from '../../i18n';
+import { useCookModeSettings } from '../../context/CookModeSettingsContext';
+import { cn } from '../../utils/cn';
 import { dietaryCategoryToFoodLabel } from '../common/FoodLabelIndicator';
 import FoodLabelIndicator from '../common/FoodLabelIndicator';
+import { VegOnlyModeMessage } from '../common/VegOnlyNotice';
 import ImagePreview from '../common/ImagePreview';
 import IconButton from '../common/IconButton';
 import RemoveButton from '../common/RemoveButton';
@@ -26,16 +30,25 @@ interface RecipeListItemProps {
 
 export default function RecipeListItem({ recipe, onOpen, onEdit, onDelete, onRemove, onToggleFavourite, onMoveUp, onMoveDown, disableMoveUp, disableMoveDown, position }: RecipeListItemProps) {
   const { t } = useI18n();
+  const { modal } = App.useApp();
+  const { settings: cookSettings } = useCookModeSettings();
   const foodLabel = dietaryCategoryToFoodLabel(recipe.dietaryCategory);
+  const vegOnlyBlocked = cookSettings.vegOnly && foodLabel !== 'veg';
+  const showVegOnlyBlocked = () => {
+    modal.info({ title: t('cookMode.vegOnly'), content: <VegOnlyModeMessage />, okText: 'OK', centered: true });
+  };
 
   return (
     <div
-      className="rasoi-card rasoi-card-enter group flex cursor-pointer items-center gap-3 p-3 transition-all duration-200 hover:border-rasoi-primary/25 hover:bg-rasoi-primary/[0.03] hover:shadow-rasoi-md dark:hover:border-rasoi-accent/20 dark:hover:bg-rasoi-accent/[0.04] sm:gap-4 sm:p-4"
+      className={cn(
+        "rasoi-card rasoi-card-enter group flex cursor-pointer items-center gap-3 p-3 transition-all duration-200 sm:gap-4 sm:p-4",
+        vegOnlyBlocked ? "opacity-45 grayscale" : "hover:border-rasoi-primary/25 hover:bg-rasoi-primary/[0.03] hover:shadow-rasoi-md dark:hover:border-rasoi-accent/20 dark:hover:bg-rasoi-accent/[0.04]"
+      )}
       role="button"
       tabIndex={0}
       aria-label={recipe.name}
-      onClick={() => onOpen(recipe)}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(recipe); } }}
+      onClick={() => (vegOnlyBlocked ? showVegOnlyBlocked() : onOpen(recipe))}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (vegOnlyBlocked) showVegOnlyBlocked(); else onOpen(recipe); } }}
     >
       {typeof position === 'number' ? <span className="inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full bg-rasoi-ink/10 px-1.5 text-[0.6875rem] font-semibold text-rasoi-ink/60 dark:bg-white/10 dark:text-white/60">{position}</span> : null}
       <ImagePreview

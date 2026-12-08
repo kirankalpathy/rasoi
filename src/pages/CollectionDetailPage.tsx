@@ -12,7 +12,6 @@ import RecipeTags from '../components/recipes/RecipeTags';
 import FoodLabelIndicator, { dietaryCategoryToFoodLabel } from '../components/common/FoodLabelIndicator';
 import { useI18n } from '../i18n';
 import { useToast } from '../components/common/toast/ToastProvider';
-import { useCookModeSettings } from '../context/CookModeSettingsContext';
 import { subscribeDb } from '../services/dbEvents';
 import { addRecipesToCollection, deleteCollection, getCollection, removeRecipeFromCollection, updateCollection } from '../services/collections';
 import { exportCollectionAsYaml } from '../services/backup';
@@ -35,8 +34,6 @@ export default function CollectionDetailPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [editSaving, setEditSaving] = useState(false);
   const [editForm] = Form.useForm<{ name: string; description?: string }>();
-  const { settings: cookSettings } = useCookModeSettings();
-  const vegOnly = !!cookSettings.vegOnly;
 
   const refresh = useCallback(async () => {
     if (!id) return;
@@ -264,26 +261,24 @@ export default function CollectionDetailPage() {
             ) : availableToAdd.map((r) => {
               const selected = selectedToAdd.includes(r.id);
               const foodLabel = dietaryCategoryToFoodLabel(r.dietaryCategory);
-              const vegBlocked = vegOnly && foodLabel !== 'veg';
               return (
                 <button
                   key={r.id}
                   type="button"
-                  disabled={vegBlocked}
-                  onClick={() => !vegBlocked && setSelectedToAdd((prev) => selected ? prev.filter((x) => x !== r.id) : [...prev, r.id])}
-                  className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left transition ${vegBlocked ? 'cursor-not-allowed border-rasoi-ink/10 opacity-45 dark:border-white/10' : selected ? 'border-rasoi-primary bg-rasoi-primary/[0.06]' : 'border-rasoi-ink/10 hover:border-rasoi-primary/30 dark:border-white/10'}`}
+                  onClick={() => setSelectedToAdd((prev) => selected ? prev.filter((x) => x !== r.id) : [...prev, r.id])}
+                  className={`flex w-full items-start gap-2.5 rounded-xl border px-2.5 py-2 text-left transition ${selected ? 'border-rasoi-primary bg-rasoi-primary/[0.06]' : 'border-rasoi-ink/10 hover:border-rasoi-primary/30 dark:border-white/10'}`}
                 >
-                  <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-rasoi-ink/5 dark:bg-white/5">
-                    {r.imageDataUrl ? <img draggable={false} src={r.imageDataUrl} alt="" className="h-full w-full object-cover" /> : <RecipeImagePlaceholder iconSize={20} name={r.name} />}
+                  <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-rasoi-ink/5 dark:bg-white/5">
+                    {r.imageDataUrl ? <img draggable={false} src={r.imageDataUrl} alt="" className="h-full w-full object-cover" /> : <RecipeImagePlaceholder iconSize={18} name={r.name} />}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex min-w-0 items-center gap-2">
-                      {foodLabel ? <FoodLabelIndicator state={foodLabel} size={14} /> : null}
-                      <p className="truncate text-sm font-medium text-rasoi-role-text">{r.name}</p>
+                    <div className="flex min-w-0 items-start gap-1.5">
+                      {foodLabel ? <FoodLabelIndicator state={foodLabel} size={13} className="mt-0.5" /> : null}
+                      <p className="truncate text-[13px] font-medium leading-5 text-rasoi-role-text">{r.name}</p>
                     </div>
-                    <RecipeTags recipe={r} size="sm" className="mt-1 flex flex-wrap items-center gap-1" />
+                    <RecipeTags recipe={r} size="sm" className="mt-0.5 flex flex-wrap items-start gap-1" showUserTags={false} />
                   </div>
-                  <Checkbox checked={selected} disabled={vegBlocked} className="pointer-events-none" />
+                  <Checkbox checked={selected} className="pointer-events-none mt-0.5" />
                 </button>
               );
             })}

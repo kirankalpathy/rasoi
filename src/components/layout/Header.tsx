@@ -29,7 +29,7 @@ export default function Header({ onOpenSidebar, onBack, canGoBack }: HeaderProps
 
   return (
     <header className="rasoi-no-print print:hidden z-[200] shrink-0 border-b border-rasoi-ink/[0.07] bg-white/85 backdrop-blur-md dark:border-white/[0.07] dark:bg-rasoi-night/85">
-      <div className="flex h-16 items-center gap-2 px-4 sm:px-6 lg:px-8">
+      <div className="flex h-14 items-center gap-2 px-3 sm:px-4">
         <Button
           type="text"
           className="lg:hidden"

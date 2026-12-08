@@ -2,8 +2,8 @@
 
 ## `v2.1.0`
 
-### Backup & restore
-- Added backup/import for recipes and collections.
+### Backup & restore (Experimental)
+- Added backup/import for recipes and collections (**experimental**; format and flows may evolve).
 - **Individual backup**: export a single recipe or collection as a YAML file (`.recipe.rasoi.yaml` / `.collection.rasoi.yaml`).
 - **Bulk backup**: export all recipes or all collections as a ZIP containing YAML backups.
 - **Import**: import `.yaml` / `.yml` / `.json` / `.zip` backups; collection backups embed related recipes and IDs are remapped safely on import.
@@ -19,10 +19,17 @@
 - Added an ingredients icon next to servings on method steps to jump back to ingredients.
 - Made ingredients/servings chips consistent and small UI spacing refinements.
 
+### Veg Only & collections
+- Veg Only now greys out non-veg recipes (instead of hiding them) across grid/list views, including favourites and collections.
+- Added a reusable Veg Only notice strip with a “Turn off” action and subtle in/out animation.
+- Add-to-collection selection now allows all recipes; favourite/remove/move actions remain available in Veg Only mode.
+- Made add-to-collection selection rows more compact and hid user-entered tags in that picker.
+
 ### Search & UI
 - Universal search: tag click opens search with dropdown; removed tag chips from search dropdown results.
 - Improved error page with structured details and copyable diagnostics.
-- Overview quick action changed to **Browse Collections**.
+- Overview quick action changed to **Browse Collections**; added “View All” arrow action in Recently Added.
+- Sidebar made more compact (especially when collapsed).
 
 ## `v2.0.0`
 

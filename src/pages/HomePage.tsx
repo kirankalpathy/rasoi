@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from 'antd';
-import { BookOpen, Globe, Heart, LibraryBig, Plus, UtensilsCrossed } from 'lucide-react';
+import { ArrowRight, BookOpen, Globe, Heart, LibraryBig, Plus, UtensilsCrossed } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader';
 import { useI18n } from '../i18n';
-import { loadRecipes } from '../services/recipes';
+import { loadRecipes, toggleFavourite } from '../services/recipes';
 import { loadCollections } from '../services/collections';
 import { getRecentlyCookedRecipeIds, removeRecipeCooked } from '../services/cookHistory';
 import { subscribeDb } from '../services/dbEvents';
 import type { Recipe } from '../types/recipe';
-import RecipeImagePlaceholder from '../components/common/RecipeImagePlaceholder';
-import RemoveButton from '../components/common/RemoveButton';
+import RecipeCard from '../components/recipes/RecipeCard';
 import StatCard from '../components/common/StatCard';
 
 export default function HomePage() {
@@ -51,76 +50,87 @@ export default function HomePage() {
       .filter((r): r is { recipe: Recipe; cookedAt: string } => r !== null);
   }, [recipes, cookRefresh]);
 
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning!' : hour < 17 ? 'Good afternoon!' : 'Good evening!';
+
+  const recentlyAdded = useMemo(() => {
+    return [...recipes]
+      .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
+      .slice(0, 4);
+  }, [recipes]);
+
   return (
     <div className="relative space-y-5">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center overflow-hidden">
-        <img src="/rasoi-wordmark-color.svg" alt="" className="w-[min(70%,42rem)] max-w-full opacity-[0.07] dark:hidden" />
-        <img src="/rasoi-wordmark-inverse.svg" alt="" className="hidden w-[min(70%,42rem)] max-w-full opacity-[0.08] dark:block" />
       </div>
       <div className="relative z-10 space-y-5">
         <PageHeader
           eyebrow={t('home.eyebrow')}
-          title={t('home.welcomeTitle')}
-          description={t('home.description')}
+          title={greeting}
+          description="What's cooking today?"
         />
 
-        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard tint="primary" icon={<BookOpen size={16} />} label={t('home.stats.totalRecipes')} value={String(stats.total)} onClick={() => navigate('/recipes')} className="rasoi-slide-up" />
-          <StatCard tint="red" icon={<Heart size={16} />} label={t('home.stats.favourites')} value={String(stats.favourites + favouriteCollectionsCount)} onClick={() => navigate('/favourites')} className="rasoi-slide-up" />
-          <StatCard tint="sky" icon={<Globe size={16} />} label={t('home.stats.cuisines')} value={String(stats.cuisines)} onClick={() => navigate('/recipes')} className="rasoi-slide-up" />
-          <StatCard tint="amber" icon={<LibraryBig size={16} />} label={t('home.stats.collections')} value={String(collectionsCount)} onClick={() => navigate('/collections')} className="rasoi-slide-up" />
-        </section>
-
-        <section className="rasoi-card p-6 sm:p-8">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-            <div className="max-w-2xl">
-              <p className="rasoi-label">{t('home.gettingStarted.title')}</p>
-              <p className="mt-3 text-sm leading-7 text-rasoi-ink/70 dark:text-white/65">
-                {stats.total > 0 ? t('home.gettingStarted.hasRecipes') : t('home.gettingStarted.description')}
-              </p>
-            </div>
-            <div className="flex shrink-0 flex-wrap gap-3">
-              <Button type="primary" icon={<Plus size={16} />} onClick={() => navigate('/recipes/new')}>
-                {t('home.addRecipe')}
-              </Button>
-              <Button icon={<LibraryBig size={16} />} onClick={() => navigate('/collections')}>
-                {t('home.browseCollections')}
-              </Button>
-            </div>
+        <section className="rasoi-card overflow-hidden bg-gradient-to-br from-rasoi-shell via-white to-amber-500/[0.05] p-6 dark:from-[#2B2520] dark:via-rasoi-dark-surface dark:to-[#1F1B17] sm:p-8">
+          <p className="rasoi-label">Quick Action</p>
+          <h2 className="mt-2 text-2xl font-semibold tracking-tight text-rasoi-role-text sm:text-3xl">What do you want to do today?</h2>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <Button type="primary" icon={<Plus size={16} />} onClick={() => navigate('/recipes/new')}>New Recipe</Button>
+            <Button icon={<LibraryBig size={16} />} onClick={() => navigate('/collections')}>Browse Collections</Button>
           </div>
         </section>
+
+        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard layout="stacked" tint="primary" icon={<BookOpen size={16} />} value={String(stats.total)} label={t('home.stats.totalRecipes')} subtext="Curated by you" onClick={() => navigate('/recipes')} className="rasoi-slide-up" />
+          <StatCard layout="stacked" tint="red" icon={<Heart size={16} />} value={String(stats.favourites + favouriteCollectionsCount)} label={t('home.stats.favourites')} subtext="Your go-to dishes" onClick={() => navigate('/favourites')} className="rasoi-slide-up" />
+          <StatCard layout="stacked" tint="sky" icon={<Globe size={16} />} value={String(stats.cuisines)} label={t('home.stats.cuisines')} subtext="Explore different flavours" onClick={() => navigate('/recipes')} className="rasoi-slide-up" />
+          <StatCard layout="stacked" tint="amber" icon={<LibraryBig size={16} />} value={String(collectionsCount)} label={t('home.stats.collections')} subtext="Curated recipe sets" onClick={() => navigate('/collections')} className="rasoi-slide-up" />
+        </section>
+
 
         <section className="space-y-4">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="rasoi-label">{t('home.recentlyCooked.label')}</p>
-              <h2 className="mt-1 text-lg font-semibold tracking-[-0.02em] text-rasoi-role-text">{t('home.recentlyCooked.title')}</h2>
+              <p className="rasoi-label">Library</p>
+              <h2 className="mt-1 text-lg font-semibold tracking-[-0.02em] text-rasoi-role-text">Recently Added</h2>
             </div>
+            <Button type="link" className="inline-flex items-center gap-1 px-0" onClick={() => navigate('/recipes')}>
+              View All
+              <ArrowRight size={14} />
+            </Button>
+          </div>
+          {recentlyAdded.length > 0 ? (
+            <div className="flex flex-wrap gap-4">
+              {recentlyAdded.map((recipe) => (
+                <div key={recipe.id} className="flex w-full max-w-[340px] sm:w-[calc((100%-1rem)/2)] lg:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-2rem)/3)] [html.rasoi-sidebar-collapsed_&]:xl:w-[calc((100%-3rem)/4)]">
+                  <RecipeCard
+                    recipe={recipe}
+                    onOpen={(r) => navigate(`/recipes/${r.id}`)}
+                    onToggleFavourite={(r) => { void toggleFavourite(r.id).then(() => { void (async () => { const rcp = await loadRecipes(); setRecipes(rcp); })(); }); }}
+                    subtitle={`Added on ${new Date(recipe.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`}
+                  />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="rasoi-card p-8 text-center text-sm text-rasoi-ink/55 dark:text-white/50">No recipes added yet.</div>
+          )}
+        </section>
+
+        <section className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold tracking-[-0.02em] text-rasoi-role-text">Recently Cooked</h2>
           </div>
 
           {recentlyCooked.length > 0 ? (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="flex flex-wrap gap-4">
               {recentlyCooked.map(({ recipe, cookedAt }) => (
-                <div
-                  key={recipe.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => navigate(`/recipes/${recipe.id}`)}
-                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`/recipes/${recipe.id}`); } }}
-                  className="rasoi-card group cursor-pointer overflow-hidden text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-rasoi-lg"
-                >
-                  <div className="relative h-36 overflow-hidden bg-rasoi-ink/[0.04] dark:bg-white/[0.04]">
-                    <div className="absolute right-2 top-2 z-10">
-                      <RemoveButton tooltip={t('home.recentlyCooked.remove')} onClick={() => { removeRecipeCooked(recipe.id); setCookRefresh((n) => n + 1); }} />
-                    </div>
-                    {recipe.imageDataUrl ? <img src={recipe.imageDataUrl} alt={recipe.name} draggable={false} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" /> : <RecipeImagePlaceholder iconSize={34} name={recipe.name} />}
-                  </div>
-                  <div className="p-4">
-                    <p className="truncate text-sm font-semibold text-rasoi-role-text">{recipe.name}</p>
-                    <p className="mt-1 truncate text-xs text-rasoi-ink/55 dark:text-white/50">
-                      {t('home.recentlyCooked.on', { date: new Date(cookedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) })}
-                    </p>
-                  </div>
+                <div key={recipe.id} className="flex w-full max-w-[340px] sm:w-[calc((100%-1rem)/2)] lg:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-2rem)/3)] [html.rasoi-sidebar-collapsed_&]:xl:w-[calc((100%-3rem)/4)]">
+                  <RecipeCard
+                    recipe={recipe}
+                    onOpen={(r) => navigate(`/recipes/${r.id}`)}
+                    onRemove={() => { removeRecipeCooked(recipe.id); setCookRefresh((n) => n + 1); }}
+                    subtitle={t('home.recentlyCooked.on', { date: new Date(cookedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) })}
+                  />
                 </div>
               ))}
             </div>

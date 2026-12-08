@@ -250,7 +250,7 @@ export default function Layout() {
         className={cn(
           'flex flex-col transition-[padding] duration-200',
           isTauriApp ? 'h-full overflow-hidden' : 'min-h-screen',
-          collapsed ? 'lg:pl-[80px]' : 'lg:pl-[264px]',
+          collapsed ? 'lg:pl-[68px]' : 'lg:pl-[252px]',
         )}
       >
         <div className="relative flex min-h-0 flex-1 flex-col">
@@ -271,8 +271,8 @@ export default function Layout() {
                 hasTitleBar && isIntegratedHeader
                   ? 'pt-[calc(var(--rasoi-titlebar-height)+1.5rem)] lg:pt-[calc(var(--rasoi-titlebar-height)+2rem)]'
                   : hasTitleBar
-                    ? 'pt-[calc(var(--rasoi-titlebar-height)+5.5rem)] lg:pt-[calc(var(--rasoi-titlebar-height)+6rem)]'
-                    : 'pt-[5.5rem] lg:pt-[6rem]',
+                    ? 'pt-[calc(var(--rasoi-titlebar-height)+4.75rem)] lg:pt-[calc(var(--rasoi-titlebar-height)+5rem)]'
+                    : 'pt-[4.75rem] lg:pt-[5rem]',
               )}
             >
               <div key={location.pathname} className="rasoi-fade-in">

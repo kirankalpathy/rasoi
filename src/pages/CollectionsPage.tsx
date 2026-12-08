@@ -290,22 +290,23 @@ export default function CollectionsPage() {
           ))}
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="flex flex-wrap gap-4">
           {paged.map((collection, idx) => (
-            <CollectionCard
-              key={collection.id}
-              collection={collection}
-              recipes={recipes}
-              position={(page - 1) * pageSize + idx + 1}
-              onOpen={(c) => navigate(`/collections/${c.id}`)}
-              onEdit={openEdit}
-              onDelete={handleDelete}
-              onToggleFavourite={(c) => void handleToggleFavourite(c)}
-              onMoveLeft={canReorder ? () => { const prev = paged[idx - 1]; if (prev) { const next = moveInCollectionOrder(getCollectionOrder(), filtered.map((c) => c.id), collection.id, prev.id); setCollectionOrder(next); setCollections((p) => applyCollectionOrder(p, next)); } } : undefined}
-              onMoveRight={canReorder ? () => { const nextI = paged[idx + 1]; if (nextI) { const next = moveInCollectionOrder(getCollectionOrder(), filtered.map((c) => c.id), collection.id, nextI.id); setCollectionOrder(next); setCollections((p) => applyCollectionOrder(p, next)); } } : undefined}
-              disableMoveLeft={idx === 0}
-              disableMoveRight={idx === paged.length - 1}
-            />
+            <div key={collection.id} className="flex w-full max-w-[340px] sm:w-[calc((100%-1rem)/2)] lg:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-2rem)/3)] [html.rasoi-sidebar-collapsed_&]:xl:w-[calc((100%-3rem)/4)]">
+              <CollectionCard
+                collection={collection}
+                recipes={recipes}
+                position={(page - 1) * pageSize + idx + 1}
+                onOpen={(c) => navigate(`/collections/${c.id}`)}
+                onEdit={openEdit}
+                onDelete={handleDelete}
+                onToggleFavourite={(c) => void handleToggleFavourite(c)}
+                onMoveLeft={canReorder ? () => { const prev = paged[idx - 1]; if (prev) { const next = moveInCollectionOrder(getCollectionOrder(), filtered.map((c) => c.id), collection.id, prev.id); setCollectionOrder(next); setCollections((p) => applyCollectionOrder(p, next)); } } : undefined}
+                onMoveRight={canReorder ? () => { const nextI = paged[idx + 1]; if (nextI) { const next = moveInCollectionOrder(getCollectionOrder(), filtered.map((c) => c.id), collection.id, nextI.id); setCollectionOrder(next); setCollections((p) => applyCollectionOrder(p, next)); } } : undefined}
+                disableMoveLeft={idx === 0}
+                disableMoveRight={idx === paged.length - 1}
+              />
+            </div>
           ))}
         </div>
       )}

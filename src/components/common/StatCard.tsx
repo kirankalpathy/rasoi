@@ -52,17 +52,35 @@ interface StatCardProps {
   icon: ReactNode;
   label: ReactNode;
   value: ReactNode;
+  subtext?: ReactNode;
   tint?: StatCardTint;
   align?: 'left' | 'right';
+  layout?: 'default' | 'stacked';
   onClick?: () => void;
   className?: string;
   valueClassName?: string;
 }
 
-export default function StatCard({ icon, label, value, tint = 'primary', align = 'left', onClick, className, valueClassName }: StatCardProps) {
+export default function StatCard({ icon, label, value, subtext, tint = 'primary', align = 'left', layout = 'default', onClick, className, valueClassName }: StatCardProps) {
   const c = TINTS[tint];
   const right = align === 'right';
   const Comp = onClick ? 'button' : 'div';
+
+  if (layout === 'stacked') {
+    return (
+      <Comp
+        type={onClick ? 'button' : undefined}
+        onClick={onClick}
+        className={cn('rounded-xl border px-4 py-4 text-left', c.card, onClick && 'w-full cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-rasoi-lg', className)}
+      >
+        <span className={cn('grid h-9 w-9 place-items-center rounded-lg', c.icon)}>{icon}</span>
+        <div className={cn('mt-3 text-3xl font-semibold leading-none tabular-nums', c.value, valueClassName)}>{value}</div>
+        <div className={cn('mt-2 text-sm font-medium', c.label)}>{label}</div>
+        {subtext ? <div className={cn('mt-1 text-xs opacity-75', c.label)}>{subtext}</div> : null}
+      </Comp>
+    );
+  }
+
   return (
     <Comp
       type={onClick ? 'button' : undefined}
@@ -75,6 +93,7 @@ export default function StatCard({ icon, label, value, tint = 'primary', align =
         {right && <span className={cn('grid h-8 w-8 place-items-center rounded-lg', c.icon)}>{icon}</span>}
       </div>
       <div className={cn('mt-3 text-3xl font-semibold leading-none tabular-nums', c.value, right && 'text-right', valueClassName)}>{value}</div>
+      {subtext ? <div className={cn('mt-1 text-xs opacity-75', c.label, right && 'text-right')}>{subtext}</div> : null}
     </Comp>
   );
 }

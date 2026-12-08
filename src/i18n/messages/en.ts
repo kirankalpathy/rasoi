@@ -274,9 +274,9 @@ export const en = {
   'cookMode.increaseFont': 'Increase font size (Cook Mode)',
   'cookMode.vegOnly': 'Veg Only',
   'cookMode.allIngredients': 'All',
-  'vegOnly.blocked': 'You have turned on "Veg Only" mode. Other recipes maybe hidden from your view',
-  'vegOnly.filterNotice': 'You have turned on "Veg Only" mode. Other recipes maybe hidden from your view',
-  'vegOnly.toast.enabled': 'You have turned on "Veg Only" mode. Other recipes maybe hidden from your view',
+  'vegOnly.blocked': 'You are currently in Veg Only mode and may not be able to interact with a few recipes.',
+  'vegOnly.filterNotice': 'You are currently in Veg Only mode and may not be able to interact with a few recipes.',
+  'vegOnly.toast.enabled': 'You are currently in Veg Only mode and may not be able to interact with a few recipes.',
   'vegOnly.toast.disabled': 'You have turned off Veg Only mode. All recipes are now available',
 } as const;
 

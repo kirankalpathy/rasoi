@@ -15,7 +15,7 @@ import { subscribeDb } from '../services/dbEvents';
 import { loadRecipes, toggleFavourite } from '../services/recipes';
 import { loadCollections, toggleCollectionFavourite } from '../services/collections';
 import { useCookModeSettings } from '../context/CookModeSettingsContext';
-import FoodLabelIndicator, { dietaryCategoryToFoodLabel } from '../components/common/FoodLabelIndicator';
+import VegOnlyNotice from '../components/common/VegOnlyNotice';
 import { COURSE_OPTIONS, DIETARY_CATEGORY_OPTIONS, SKILL_LEVEL_OPTIONS } from '../config/recipeConfig';
 import { applyRecipeOrder, getRecipeOrder, moveInOrder, setRecipeOrder } from '../utils/recipeOrder';
 import { applyCollectionOrder, getCollectionOrder, moveInCollectionOrder, setCollectionOrder } from '../utils/collectionOrder';
@@ -63,7 +63,6 @@ export default function FavouritesPage() {
 
   const matchesRecipeFilters = useCallback((r: Recipe, ignore?: 'diet' | 'cuisine' | 'course' | 'skill') => {
     const q = search.trim().toLowerCase();
-    if (cookSettings.vegOnly && dietaryCategoryToFoodLabel(r.dietaryCategory) !== 'veg') return false;
     if (q && !r.name.toLowerCase().includes(q) && !r.cuisine.toLowerCase().includes(q)) return false;
     if (ignore !== 'diet' && dietFilter.length > 0 && !dietFilter.includes(r.dietaryCategory)) return false;
     if (ignore !== 'cuisine' && cuisineFilter.length > 0 && !cuisineFilter.includes(r.cuisine)) return false;
@@ -87,7 +86,7 @@ export default function FavouritesPage() {
 
   const filteredCollections = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const hasRecipeFilters = dietFilter.length > 0 || cuisineFilter.length > 0 || courseFilter.length > 0 || skillFilter.length > 0 || cookSettings.vegOnly;
+    const hasRecipeFilters = dietFilter.length > 0 || cuisineFilter.length > 0 || courseFilter.length > 0 || skillFilter.length > 0;
     const result = collections.filter((c) => {
       const nameMatch = !q || c.name.toLowerCase().includes(q) || c.description.toLowerCase().includes(q);
       const collectionRecipes = c.recipeIds.map((id) => allRecipes.find((r) => r.id === id)).filter((r): r is Recipe => !!r);
@@ -215,12 +214,7 @@ export default function FavouritesPage() {
         </div>
       </div>
 
-      {cookSettings.vegOnly && (
-        <div className="rasoi-fade-in flex items-center gap-2 rounded-xl border border-rasoi-success-accent/20 bg-rasoi-success-accent/10 px-3 py-2 text-sm text-rasoi-role-text">
-          <FoodLabelIndicator state="veg" size={14} />
-          <span>{t('vegOnly.filterNotice')}</span>
-        </div>
-      )}
+      <VegOnlyNotice />
 
       {isEmpty ? (
         <div className="rasoi-card p-10">
@@ -253,20 +247,21 @@ export default function FavouritesPage() {
                   ))}
                 </div>
               ) : (
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                <div className="flex flex-wrap gap-4">
                   {filteredCollections.map((collection, idx) => (
-                    <CollectionCard
-                      key={collection.id}
-                      collection={collection}
-                      recipes={allRecipes}
-                      position={idx + 1}
-                      onOpen={(c) => navigate(`/collections/${c.id}`)}
-                      onToggleFavourite={(c) => void handleToggleCollectionFavourite(c)}
-                      onMoveLeft={canReorder ? () => { const prev = filteredCollections[idx - 1]; if (prev) { const next = moveInCollectionOrder(getCollectionOrder(), collections.map((c) => c.id), collection.id, prev.id); setCollectionOrder(next); setCollections((p) => applyCollectionOrder(p, next)); } } : undefined}
-                      onMoveRight={canReorder ? () => { const nextI = filteredCollections[idx + 1]; if (nextI) { const next = moveInCollectionOrder(getCollectionOrder(), collections.map((c) => c.id), collection.id, nextI.id); setCollectionOrder(next); setCollections((p) => applyCollectionOrder(p, next)); } } : undefined}
-                      disableMoveLeft={idx === 0}
-                      disableMoveRight={idx === filteredCollections.length - 1}
-                    />
+                    <div key={collection.id} className="flex w-full max-w-[340px] sm:w-[calc((100%-1rem)/2)] lg:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-2rem)/3)] [html.rasoi-sidebar-collapsed_&]:xl:w-[calc((100%-3rem)/4)]">
+                      <CollectionCard
+                        collection={collection}
+                        recipes={allRecipes}
+                        position={idx + 1}
+                        onOpen={(c) => navigate(`/collections/${c.id}`)}
+                        onToggleFavourite={(c) => void handleToggleCollectionFavourite(c)}
+                        onMoveLeft={canReorder ? () => { const prev = filteredCollections[idx - 1]; if (prev) { const next = moveInCollectionOrder(getCollectionOrder(), collections.map((c) => c.id), collection.id, prev.id); setCollectionOrder(next); setCollections((p) => applyCollectionOrder(p, next)); } } : undefined}
+                        onMoveRight={canReorder ? () => { const nextI = filteredCollections[idx + 1]; if (nextI) { const next = moveInCollectionOrder(getCollectionOrder(), collections.map((c) => c.id), collection.id, nextI.id); setCollectionOrder(next); setCollections((p) => applyCollectionOrder(p, next)); } } : undefined}
+                        disableMoveLeft={idx === 0}
+                        disableMoveRight={idx === filteredCollections.length - 1}
+                      />
+                    </div>
                   ))}
                 </div>
               )}

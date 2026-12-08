@@ -9,7 +9,7 @@ import { useI18n } from '../../i18n';
 import { useViewMode } from '../../hooks/useViewMode';
 import { PAGE_SIZE_OPTIONS, usePageSize } from '../../hooks/usePageSize';
 import { useCookModeSettings } from '../../context/CookModeSettingsContext';
-import FoodLabelIndicator, { dietaryCategoryToFoodLabel } from '../common/FoodLabelIndicator';
+import VegOnlyNotice from '../common/VegOnlyNotice';
 import { getTagColorProps } from '../../utils/color';
 import type { Recipe } from '../../types/recipe';
 
@@ -143,7 +143,6 @@ export default function RecipeCollection({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const result = recipes.filter((r) => {
-      if (cookSettings.vegOnly && dietaryCategoryToFoodLabel(r.dietaryCategory) !== 'veg') return false;
       if (q && !r.name.toLowerCase().includes(q) && !r.cuisine.toLowerCase().includes(q) && !(r.tags ?? []).some((t) => t.toLowerCase().includes(q)) && !(r.alsoKnownAs ?? []).some((t) => t.toLowerCase().includes(q))) return false;
       if (dietFilter.length > 0 && !dietFilter.includes(r.dietaryCategory)) return false;
       if (cuisineFilter.length > 0 && !cuisineFilter.includes(r.cuisine)) return false;
@@ -230,7 +229,6 @@ export default function RecipeCollection({
   const canReorder = !!onReorder && sortBy === 'manual' && groupBy === 'none' && search.trim().length === 0 && dietFilter.length === 0 && cuisineFilter.length === 0 && courseFilter.length === 0 && skillFilter.length === 0;
 
   const matchesFilters = (r: Recipe, ignore?: 'diet' | 'cuisine' | 'course' | 'skill') => {
-    if (cookSettings.vegOnly && dietaryCategoryToFoodLabel(r.dietaryCategory) !== 'veg') return false;
     if (ignore !== 'diet' && dietFilter.length > 0 && !dietFilter.includes(r.dietaryCategory)) return false;
     if (ignore !== 'cuisine' && cuisineFilter.length > 0 && !cuisineFilter.includes(r.cuisine)) return false;
     if (ignore !== 'course' && courseFilter.length > 0 && !courseFilter.includes(r.course)) return false;
@@ -407,12 +405,7 @@ export default function RecipeCollection({
         </div>
       </div>
 
-      {cookSettings.vegOnly && (
-        <div className="rasoi-fade-in flex items-center gap-2 rounded-xl border border-rasoi-success-accent/20 bg-rasoi-success-accent/10 px-3 py-2 text-sm text-rasoi-role-text">
-          <FoodLabelIndicator state="veg" size={14} />
-          <span>{t('vegOnly.filterNotice')}</span>
-        </div>
-      )}
+      <VegOnlyNotice />
 
       {!loading && !error && filtered.length === 0 ? (
         <div className="rasoi-card rasoi-slide-up p-10">

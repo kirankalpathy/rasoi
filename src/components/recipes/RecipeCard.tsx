@@ -5,6 +5,7 @@ import { useCookModeSettings } from '../../context/CookModeSettingsContext';
 import { cn } from '../../utils/cn';
 import type { Recipe } from '../../types/recipe';
 import FoodLabelIndicator, { dietaryCategoryToFoodLabel } from '../common/FoodLabelIndicator';
+import { VegOnlyModeMessage } from '../common/VegOnlyNotice';
 import IconButton from '../common/IconButton';
 import RecipeTags from './RecipeTags';
 import ImagePreview from '../common/ImagePreview';
@@ -24,9 +25,10 @@ interface RecipeCardProps {
   disableMoveLeft?: boolean;
   disableMoveRight?: boolean;
   position?: number;
+  subtitle?: import('react').ReactNode;
 }
 
-export default function RecipeCard({ recipe, onOpen, onEdit, onDelete, onRemove, onToggleFavourite, onMoveLeft, onMoveRight, disableMoveLeft, disableMoveRight, position }: RecipeCardProps) {
+export default function RecipeCard({ recipe, onOpen, onEdit, onDelete, onRemove, onToggleFavourite, onMoveLeft, onMoveRight, disableMoveLeft, disableMoveRight, position, subtitle }: RecipeCardProps) {
   const { t } = useI18n();
   const { modal } = App.useApp();
   const { settings: cookSettings } = useCookModeSettings();
@@ -36,7 +38,7 @@ export default function RecipeCard({ recipe, onOpen, onEdit, onDelete, onRemove,
   const showVegOnlyBlocked = () => {
     modal.info({
       title: t('cookMode.vegOnly'),
-      content: t('vegOnly.blocked'),
+      content: <VegOnlyModeMessage />,
       okText: 'OK',
       centered: true,
     });
@@ -64,12 +66,12 @@ export default function RecipeCard({ recipe, onOpen, onEdit, onDelete, onRemove,
         src={recipe.imageDataUrl}
         name={recipe.name}
         alt={recipe.name}
-        className="h-44 w-full"
-        imageContainerClassName="rounded-none"
+        className="h-44 w-full border-b border-rasoi-ink/[0.08] dark:border-white/10"
+        imageContainerClassName="rounded-t-2xl rounded-b-none"
         imageClassName="transition-transform duration-200 group-hover:scale-[1.02]"
         placeholderIconSize={40}
         favourite={!!recipe.favourite}
-        onToggleFavourite={onToggleFavourite ? () => (vegOnlyBlocked ? showVegOnlyBlocked() : onToggleFavourite(recipe)) : undefined}
+        onToggleFavourite={onToggleFavourite ? () => onToggleFavourite(recipe) : undefined}
         favouriteOverlap={false}
       >
         {typeof position === 'number' ? (
@@ -79,7 +81,7 @@ export default function RecipeCard({ recipe, onOpen, onEdit, onDelete, onRemove,
         ) : null}
         {onRemove ? (
           <div className={cn('absolute right-2 z-10', onToggleFavourite ? 'top-12' : 'top-2')} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-            <RemoveButton tooltip={t('collections.remove')} onClick={() => (vegOnlyBlocked ? showVegOnlyBlocked() : onRemove(recipe))} />
+            <RemoveButton tooltip={t('collections.remove')} onClick={() => onRemove(recipe)} />
           </div>
         ) : null}
         {onMoveLeft || onMoveRight ? (
@@ -97,6 +99,7 @@ export default function RecipeCard({ recipe, onOpen, onEdit, onDelete, onRemove,
             {recipe.name}
           </h3>
         </div>
+        {subtitle ? <p className="mt-1 truncate text-xs text-rasoi-ink/55 dark:text-white/50">{subtitle}</p> : null}
         <RecipeTags recipe={recipe} className="mt-2" showUserTags={false} showAlsoKnownAs={false} />
 
         <div className="mt-auto flex items-center justify-end gap-1 pt-4" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>

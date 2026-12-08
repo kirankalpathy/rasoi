@@ -38,8 +38,8 @@ export default function CollectionCard({ collection, recipes = [], onOpen, onEdi
       <div className="relative">
         <button type="button" className="block w-full text-left" onClick={open}>
           <ImagePreview
-            className="h-36 w-full"
-            imageContainerClassName="rounded-none"
+            className="h-44 w-full border-b border-rasoi-ink/[0.08] dark:border-white/10"
+            imageContainerClassName="rounded-t-2xl rounded-b-none"
             imageClassName="transition-transform duration-200 group-hover:scale-[1.02]"
             placeholderIconSize={34}
             name={collection.name}

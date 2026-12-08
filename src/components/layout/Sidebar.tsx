@@ -53,7 +53,7 @@ export default function Sidebar({
       className={cn(
         'rasoi-no-print print:hidden fixed bottom-0 left-0 z-50 flex flex-col border-r border-rasoi-ink/[0.08] bg-rasoi-shell transition-[width,transform] duration-200 dark:border-white/10 dark:bg-rasoi-dark-surface',
         'w-[280px] lg:translate-x-0',
-        collapsed ? 'lg:w-[80px]' : 'lg:w-[264px]',
+        collapsed ? 'lg:w-[68px]' : 'lg:w-[252px]',
         mobileOpen ? 'translate-x-0' : '-translate-x-full',
       )}
       style={{ top: topOffset }}
@@ -78,14 +78,14 @@ export default function Sidebar({
         )}
       </div>
 
-      <nav className="flex flex-1 flex-col overflow-y-auto px-2.5 py-4">
+      <nav className={cn('flex flex-1 flex-col overflow-y-auto px-1.5 py-3', collapsed && 'lg:px-1')}>
         <div className="flex-1" aria-hidden="true" />
         <div className="w-full">
           {NAV_GROUPS.map((group) => (
             <div key={group.label} className="mt-5 first:mt-0">
               <p
                 className={cn(
-                  'mb-1.5 px-2.5 font-mono text-[0.5625rem] font-medium uppercase tracking-[0.18em] text-rasoi-ink/30 dark:text-white/25',
+                  'mb-1 px-2 font-mono text-[0.5625rem] font-medium uppercase tracking-[0.18em] text-rasoi-ink/30 dark:text-white/25',
                   collapsed && 'lg:hidden',
                 )}
               >
@@ -103,7 +103,7 @@ export default function Sidebar({
                         title={collapsed ? t(item.label) : undefined}
                         className={({ isActive }) =>
                           cn(
-                            'group relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-xs font-medium transition-colors',
+                            'group relative flex h-8 items-center gap-2 rounded-lg px-2 text-xs font-medium transition-colors',
                             collapsed && 'lg:justify-center lg:px-0',
                             isActive
                               ? 'bg-rasoi-primary/[0.09] text-rasoi-primary hover:bg-rasoi-primary/[0.09] hover:text-rasoi-primary active:bg-rasoi-primary/[0.12] active:text-rasoi-primary dark:bg-rasoi-primary/15 dark:text-rasoi-accent dark:hover:bg-rasoi-primary/15 dark:hover:text-rasoi-accent dark:active:bg-rasoi-primary/20 dark:active:text-rasoi-accent'
