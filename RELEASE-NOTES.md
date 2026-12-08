@@ -25,12 +25,13 @@
 - Add-to-collection selection now allows all recipes; favourite/remove/move actions remain available in Veg Only mode.
 - Made add-to-collection selection rows more compact and hid user-entered tags in that picker.
 
-### Meal Planner (Weekly View) (Experimental)
-- Added **Meal Planner** in the sidebar (Overview) with a weekly planning view.
-- Plan meals from today up to **3 weeks** in advance; past planned days remain viewable.
-- Calendar supports week navigation, week-number column, planned-day indicators, and Sunday highlighting.
-- Add meals per day by slot (**Breakfast, Brunch, Lunch, Snack, Dinner, Ad-hoc**) with recipe search (fuzzy, collection-style picker).
-- Day cards show slot-grouped meals (collapsible), meal counts, and add/remove controls; non-veg recipes are blocked in Veg Only mode.
+### Meal Planner (Experimental)
+- Added **Meal Planner** in the sidebar (Overview) with **Daily** and **Weekly** views.
+- Plan meals from today up to **a month** in advance; past planned days remain viewable (within available history).
+- Calendar supports month/week/day navigation, week numbers, planned-day indicators, Sunday highlighting, and editable-range limits.
+- Add meals per day by slot (**Breakfast, Brunch, Lunch, Snack, Dinner, Ad-hoc**) with fuzzy recipe picker; same recipe cannot be added twice to the same slot/day.
+- Day cards show slot-grouped meals (collapsible), meal counts, expand/collapse-all, delete-meal/slot/day actions, and Veg Only restrictions.
+- Added **Storage → Optimize Storage** in Settings to review and clear past meal-plan records.
 
 ### Search & UI
 - Universal search: tag click opens search with dropdown; removed tag chips from search dropdown results.

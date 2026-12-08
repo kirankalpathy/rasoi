@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { App, Button, Modal, Select, Tag } from 'antd';
+import { App, Button, Modal, Select, Tag, Tooltip } from 'antd';
 import { ChevronDown, ChevronsDownUp, ChevronsUpDown, ChevronLeft, ChevronRight, Plus, Trash2, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useToast } from '../components/common/toast/ToastProvider';
 import PageHeader from '../components/common/PageHeader';
 import RecipeImagePlaceholder from '../components/common/RecipeImagePlaceholder';
 import FoodLabelIndicator, { dietaryCategoryToFoodLabel } from '../components/common/FoodLabelIndicator';
@@ -16,10 +17,12 @@ import { MEAL_SLOTS } from '../types/mealPlan';
 import {
   addDays,
   addMealToDay,
+  deleteMealPlanDay,
   isWithinPlanningWindow,
   loadMealPlans,
   parseDateKey,
   removeMealFromDay,
+  removeSlotFromDay,
   startOfWeek,
   toDateKey,
 } from '../services/mealPlans';
@@ -76,11 +79,14 @@ function SlotPill({ slot, size = 'sm' }: { slot: MealSlot; size?: 'sm' | 'md' })
 
 export default function MealPlannerPage() {
   const { message, modal } = App.useApp();
+  const { toast } = useToast();
   const navigate = useNavigate();
   const { settings: cookSettings } = useCookModeSettings();
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [plans, setPlans] = useState<MealPlanDay[]>([]);
+  const [plannerView, setPlannerView] = useState<'week' | 'day'>('day');
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
+  const [selectedDateKey, setSelectedDateKey] = useState(() => toDateKey(new Date()));
   const [visibleMonth, setVisibleMonth] = useState(() => {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
@@ -91,7 +97,8 @@ export default function MealPlannerPage() {
   const [addRecipeId, setAddRecipeId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [expandedKeys, setExpandedKeys] = useState<Record<string, boolean>>({});
-  const toggleExpanded = (key: string) => setExpandedKeys((prev) => ({ ...prev, [key]: !prev[key] }));
+  const isExpanded = (key: string) => plannerView === 'day' ? (expandedKeys[key] !== false) : !!expandedKeys[key];
+  const toggleExpanded = (key: string) => setExpandedKeys((prev) => ({ ...prev, [key]: !(plannerView === 'day' ? (prev[key] !== false) : !!prev[key]) }));
 
   const todayKey = useMemo(() => toDateKey(new Date()), []);
 
@@ -123,12 +130,34 @@ export default function MealPlannerPage() {
     return min;
   }, [plans, todayKey]);
 
-  const maxPlanKey = useMemo(() => toDateKey(addDays(parseDateKey(todayKey), 21)), [todayKey]);
+  const maxPlanKey = useMemo(() => toDateKey(addDays(parseDateKey(todayKey), 28)), [todayKey]);
 
   const minWeekStart = useMemo(() => startOfWeek(parseDateKey(minPlanKey)), [minPlanKey]);
   const maxWeekStart = useMemo(() => startOfWeek(parseDateKey(maxPlanKey)), [maxPlanKey]);
-  const canGoPrev = weekStart.getTime() > minWeekStart.getTime();
-  const canGoNext = weekStart.getTime() < maxWeekStart.getTime();
+  const canGoPrevWeek = weekStart.getTime() > minWeekStart.getTime();
+  const canGoNextWeek = weekStart.getTime() < maxWeekStart.getTime();
+  const canGoPrevDay = selectedDateKey > minPlanKey;
+  const canGoNextDay = selectedDateKey < maxPlanKey;
+  const minMonth = useMemo(() => { const d = parseDateKey(minPlanKey); return new Date(d.getFullYear(), d.getMonth(), 1); }, [minPlanKey]);
+  const maxMonth = useMemo(() => { const d = parseDateKey(maxPlanKey); return new Date(d.getFullYear(), d.getMonth(), 1); }, [maxPlanKey]);
+  const canGoPrevMonth = visibleMonth.getTime() > minMonth.getTime();
+  const canGoNextMonth = visibleMonth.getTime() < maxMonth.getTime();
+
+  const getMonthTargetDate = (month: Date, direction: 'prev' | 'next'): Date => {
+    const monthStartKey = toDateKey(new Date(month.getFullYear(), month.getMonth(), 1));
+    const monthEnd = new Date(month.getFullYear(), month.getMonth() + 1, 0);
+    const monthEndKey = toDateKey(monthEnd);
+    if (direction === 'prev') {
+      const entries = plans
+        .map((p) => p.date)
+        .filter((d) => d >= monthStartKey && d <= monthEndKey)
+        .sort();
+      if (entries.length > 0) return parseDateKey(entries[0]!);
+    }
+    const key = monthStartKey;
+    const safeKey = key < minPlanKey ? minPlanKey : key > maxPlanKey ? maxPlanKey : key;
+    return parseDateKey(safeKey);
+  };
 
 
 
@@ -145,28 +174,42 @@ export default function MealPlannerPage() {
     });
   }, [weekStart]);
 
+  const displayDays = useMemo(() => {
+    return plannerView === 'day' ? [selectedDateKey] : weekDays;
+  }, [plannerView, selectedDateKey, weekDays]);
+
   const handleCalendarSelectDate = (date: Date) => {
     const key = toDateKey(date);
     if (key < minPlanKey || key > maxPlanKey) return;
+    setSelectedDateKey(key);
     setWeekStart(startOfWeek(date));
     setVisibleMonth(new Date(date.getFullYear(), date.getMonth(), 1));
   };
 
+  const getDefaultSlot = (date: string): MealSlot => {
+    const day = plansByDate.get(date);
+    const existingSlots = new Set((day?.meals ?? []).map((m) => m.slot));
+    if (!existingSlots.has('breakfast')) return 'breakfast';
+    if (!existingSlots.has('lunch')) return 'lunch';
+    if (!existingSlots.has('dinner')) return 'dinner';
+    return 'adhoc';
+  };
+
   const openAdd = (date: string) => {
-    if (!isWithinPlanningWindow(date, todayKey, 21)) {
-      message.info('You can plan meals from today up to 3 weeks ahead.');
+    if (!isWithinPlanningWindow(date, todayKey, 28)) {
+      message.info('You can plan meals from today up to a month ahead.');
       return;
     }
     setAddDate(date);
-    setAddSlot('dinner');
+    setAddSlot(getDefaultSlot(date));
     setAddRecipeId(null);
     setAddOpen(true);
   };
 
   const handleAdd = async () => {
     if (!addDate || !addRecipeId) return;
-    if (!isWithinPlanningWindow(addDate, todayKey, 21)) {
-      message.warning('You can only plan meals from today up to 3 weeks ahead.');
+    if (!isWithinPlanningWindow(addDate, todayKey, 28)) {
+      message.warning('You can only plan meals from today up to a month ahead.');
       return;
     }
     const day = plansByDate.get(addDate);
@@ -181,7 +224,7 @@ export default function MealPlannerPage() {
       setAddOpen(false);
       setAddDate(null);
       setAddRecipeId(null);
-      message.success('Meal added to plan.');
+      toast.success('Meal added to plan.');
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Could not add meal.');
     } finally {
@@ -190,18 +233,68 @@ export default function MealPlannerPage() {
   };
 
   const handleRemove = (date: string, mealItemId: string, recipeName: string) => {
+    if (!isWithinPlanningWindow(date, todayKey, 28)) {
+      message.info('Past or out-of-range plans cannot be edited.');
+      return;
+    }
     modal.confirm({
       title: 'Remove meal?',
-      content: `Remove "${recipeName}" from this day?`,
+      content: `Do you want to remove ${recipeName} from ${formatDayLabel(date)}, ${formatDateLabel(date)}?`,
       okText: 'Remove',
       okButtonProps: { danger: true },
       centered: true,
       onOk: async () => {
         try {
           await removeMealFromDay(date, mealItemId);
-          message.success('Meal removed.');
+          toast.success('Meal removed.');
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Could not remove meal.');
+        }
+      },
+    });
+  };
+
+  const handleDeleteSlotPlan = (date: string, slot: MealSlot) => {
+    if (!isWithinPlanningWindow(date, todayKey, 28)) {
+      message.info('Past or out-of-range plans cannot be edited.');
+      return;
+    }
+    modal.confirm({
+      title: 'Delete slot plan?',
+      content: `Do you want to delete ${SLOT_LABELS[slot]} plan for ${formatDayLabel(date)}, ${formatDateLabel(date)}?`,
+      okText: 'Proceed',
+      cancelText: 'Cancel',
+      okButtonProps: { danger: true },
+      centered: true,
+      onOk: async () => {
+        try {
+          await removeSlotFromDay(date, slot);
+          toast.success('Slot plan deleted.');
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Could not delete slot plan.');
+        }
+      },
+    });
+  };
+
+  const handleDeleteDayPlan = (date: string) => {
+    if (!isWithinPlanningWindow(date, todayKey, 28)) {
+      message.info('Past or out-of-range plans cannot be edited.');
+      return;
+    }
+    modal.confirm({
+      title: 'Delete meal plan?',
+      content: `Do you want to delete meal plan for ${formatDayLabel(date)}, ${formatDateLabel(date)}?`,
+      okText: 'Proceed',
+      cancelText: 'Cancel',
+      okButtonProps: { danger: true },
+      centered: true,
+      onOk: async () => {
+        try {
+          await deleteMealPlanDay(date);
+          toast.success('Meal plan deleted.');
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Could not delete meal plan.');
         }
       },
     });
@@ -237,17 +330,141 @@ export default function MealPlannerPage() {
 
       <div className="grid gap-4 lg:grid-cols-1 lg:items-stretch">
         <div className="rasoi-card p-3 sm:p-4">
-          <p className="mb-3 text-xs text-rasoi-ink/55 dark:text-white/45">
-            Plan your meals for up to 3 weeks in advance. You can view past plans, but you can&apos;t edit them now.
-          </p>
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-rasoi-role-text">
-              {visibleMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <p className="min-w-0 flex-1 text-xs text-rasoi-ink/55 dark:text-white/45">
+              Plan your meals for up to a month in advance. You can view past plans, but you can&apos;t edit them now.
             </p>
-            <div className="flex items-center gap-1">
-              <Button size="small" type="text" onClick={() => { const now = new Date(); setWeekStart(startOfWeek(now)); setVisibleMonth(new Date(now.getFullYear(), now.getMonth(), 1)); }}>This week</Button>
-              <Button size="small" type="text" icon={<ChevronLeft size={14} />} onClick={() => setWeekStart((w) => { const next = addDays(w, -7); setVisibleMonth(new Date(addDays(next, 3).getFullYear(), addDays(next, 3).getMonth(), 1)); return next; })} disabled={!canGoPrev} />
-              <Button size="small" type="text" icon={<ChevronRight size={14} />} onClick={() => setWeekStart((w) => { const next = addDays(w, 7); setVisibleMonth(new Date(addDays(next, 3).getFullYear(), addDays(next, 3).getMonth(), 1)); return next; })} disabled={!canGoNext} />
+            <div className="inline-flex w-[180px] shrink-0 items-center rounded-full border border-rasoi-ink/10 bg-white/70 p-0.5 dark:border-white/15 dark:bg-white/10" role="group" aria-label="Planner view">
+              <button
+                type="button"
+                onClick={() => {
+                  if (plannerView === 'day') return;
+                  setPlannerView('day');
+                  const key = weekDays.includes(todayKey) ? todayKey : toDateKey(weekStart);
+                  const safeKey = key < minPlanKey ? minPlanKey : key > maxPlanKey ? maxPlanKey : key;
+                  setSelectedDateKey(safeKey);
+                  const d = parseDateKey(safeKey);
+                  setVisibleMonth(new Date(d.getFullYear(), d.getMonth(), 1));
+                }}
+                className={`flex-1 rounded-full px-2.5 py-1 text-center text-xs font-medium transition-all duration-200 ease-out active:scale-[0.97] ${plannerView === 'day' ? 'bg-rasoi-primary text-rasoi-on-primary shadow-sm' : 'text-rasoi-ink/60 hover:text-rasoi-ink dark:text-white/60 dark:hover:text-white'}`}
+              >
+                Daily
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (plannerView === 'week') return;
+                  setPlannerView('week');
+                  const d = parseDateKey(selectedDateKey);
+                  setWeekStart(startOfWeek(d));
+                  setVisibleMonth(new Date(d.getFullYear(), d.getMonth(), 1));
+                }}
+                className={`flex-1 rounded-full px-2.5 py-1 text-center text-xs font-medium transition-all duration-200 ease-out active:scale-[0.97] ${plannerView === 'week' ? 'bg-rasoi-primary text-rasoi-on-primary shadow-sm' : 'text-rasoi-ink/60 hover:text-rasoi-ink dark:text-white/60 dark:hover:text-white'}`}
+              >
+                Weekly
+              </button>
+            </div>
+          </div>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex items-center rounded-full border border-rasoi-ink/10 bg-white/70 p-0.5 dark:border-white/15 dark:bg-white/10" role="group" aria-label="Month navigation">
+              <button
+                type="button"
+                onClick={() => {
+                  const nextMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() - 1, 1);
+                  setVisibleMonth(nextMonth);
+                  const d = getMonthTargetDate(nextMonth, 'prev');
+                  const safeKey = toDateKey(d);
+                  setSelectedDateKey(safeKey);
+                  setWeekStart(startOfWeek(d));
+                }}
+                disabled={!canGoPrevMonth}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full text-rasoi-ink/60 transition-all duration-200 ease-out hover:text-rasoi-ink active:scale-[0.97] disabled:opacity-40 dark:text-white/60 dark:hover:text-white"
+                aria-label="Previous month"
+              >
+                <ChevronLeft size={14} />
+              </button>
+              <span className="min-w-[132px] px-2 text-center text-sm font-semibold text-rasoi-role-text">
+                {visibleMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 1);
+                  setVisibleMonth(nextMonth);
+                  const d = getMonthTargetDate(nextMonth, 'next');
+                  const safeKey = toDateKey(d);
+                  setSelectedDateKey(safeKey);
+                  setWeekStart(startOfWeek(d));
+                }}
+                disabled={!canGoNextMonth}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full text-rasoi-ink/60 transition-all duration-200 ease-out hover:text-rasoi-ink active:scale-[0.97] disabled:opacity-40 dark:text-white/60 dark:hover:text-white"
+                aria-label="Next month"
+              >
+                <ChevronRight size={14} />
+              </button>
+            </div>
+            <div className="inline-flex w-[180px] shrink-0 items-center rounded-full border border-rasoi-ink/10 bg-white/70 p-0.5 dark:border-white/15 dark:bg-white/10" role="group" aria-label="Calendar navigation">
+              <button
+                type="button"
+                onClick={() => {
+                  if (plannerView === 'day') {
+                    const next = addDays(parseDateKey(selectedDateKey), -1);
+                    const key = toDateKey(next);
+                    if (key < minPlanKey) return;
+                    setSelectedDateKey(key);
+                    setWeekStart(startOfWeek(next));
+                    setVisibleMonth(new Date(next.getFullYear(), next.getMonth(), 1));
+                  } else {
+                    const next = addDays(weekStart, -7);
+                    if (next.getTime() < minWeekStart.getTime()) return;
+                    setWeekStart(next);
+                    setVisibleMonth(new Date(addDays(next, 3).getFullYear(), addDays(next, 3).getMonth(), 1));
+                  }
+                }}
+                disabled={plannerView === 'day' ? !canGoPrevDay : !canGoPrevWeek}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full text-rasoi-ink/60 transition-all duration-200 ease-out hover:text-rasoi-ink active:scale-[0.97] disabled:opacity-40 dark:text-white/60 dark:hover:text-white"
+                aria-label="Previous"
+              >
+                <ChevronLeft size={14} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const now = new Date();
+                  const key = toDateKey(now);
+                  const safeKey = key < minPlanKey ? minPlanKey : key > maxPlanKey ? maxPlanKey : key;
+                  setSelectedDateKey(safeKey);
+                  const d = parseDateKey(safeKey);
+                  setWeekStart(startOfWeek(d));
+                  setVisibleMonth(new Date(d.getFullYear(), d.getMonth(), 1));
+                }}
+                className="flex-1 rounded-full px-2.5 py-1 text-center text-xs font-medium whitespace-nowrap text-rasoi-ink/70 transition-all duration-200 ease-out hover:text-rasoi-ink active:scale-[0.97] dark:text-white/70 dark:hover:text-white"
+              >
+                {plannerView === 'day' ? 'Today' : 'This week'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (plannerView === 'day') {
+                    const next = addDays(parseDateKey(selectedDateKey), 1);
+                    const key = toDateKey(next);
+                    if (key > maxPlanKey) return;
+                    setSelectedDateKey(key);
+                    setWeekStart(startOfWeek(next));
+                    setVisibleMonth(new Date(next.getFullYear(), next.getMonth(), 1));
+                  } else {
+                    const next = addDays(weekStart, 7);
+                    if (next.getTime() > maxWeekStart.getTime()) return;
+                    setWeekStart(next);
+                    setVisibleMonth(new Date(addDays(next, 3).getFullYear(), addDays(next, 3).getMonth(), 1));
+                  }
+                }}
+                disabled={plannerView === 'day' ? !canGoNextDay : !canGoNextWeek}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full text-rasoi-ink/60 transition-all duration-200 ease-out hover:text-rasoi-ink active:scale-[0.97] disabled:opacity-40 dark:text-white/60 dark:hover:text-white"
+                aria-label="Next"
+              >
+                <ChevronRight size={14} />
+              </button>
             </div>
           </div>
           <div className="overflow-x-auto">
@@ -274,14 +491,14 @@ export default function MealPlannerPage() {
                   return rows.map((row) => {
                     const rowWeekNum = getWeekNumber(row[0]!);
                     const rowKeys = row.map((d) => toDateKey(d));
-                    const isSelectedWeek = rowKeys.some((k) => weekDays.includes(k));
+                    const isSelectedWeekRow = plannerView === 'week' && rowKeys.some((k) => weekDays.includes(k));
                     const rowStart = row[0]!;
                     const rowStartKey = rowKeys[0]!;
                     const rowHasAllowed = rowKeys.some((k) => k >= minPlanKey && k <= maxPlanKey);
                     const targetDate = rowKeys.includes(todayKey) ? parseDateKey(todayKey) : (rowStartKey < minPlanKey ? parseDateKey(minPlanKey) : rowStart);
                     return (
                       <tr key={rowKeys[0]}>
-                        <td className={`px-1 py-1 ${isSelectedWeek ? 'bg-rasoi-primary/[0.07] dark:bg-rasoi-primary/[0.12] rounded-l-lg' : ''}`}>
+                        <td className={`px-1 py-1 ${isSelectedWeekRow ? 'bg-rasoi-primary/[0.07] dark:bg-rasoi-primary/[0.12] rounded-l-lg' : ''}`}>
                           <button
                             type="button"
                             disabled={!rowHasAllowed}
@@ -298,12 +515,12 @@ export default function MealPlannerPage() {
                           const isTodayDate = key === todayKey;
                           const isSunday = d.getDay() === 0;
                           const hasMeals = (plansByDate.get(key)?.meals.length ?? 0) > 0;
-                          const isSelected = weekDays.includes(key);
+                          const isSelected = plannerView === 'week' ? weekDays.includes(key) : key === selectedDateKey;
                           const outOfRange = key < minPlanKey || key > maxPlanKey;
                           return (
-                            <td key={key} className={`px-0.5 py-0.5 ${isSelectedWeek ? 'bg-rasoi-primary/[0.07] dark:bg-rasoi-primary/[0.12]' : ''} ${isSelectedWeek && dayIndex === 6 ? 'rounded-r-lg' : ''}`}>
+                            <td key={key} className={`px-0.5 py-0.5 ${isSelectedWeekRow ? 'bg-rasoi-primary/[0.07] dark:bg-rasoi-primary/[0.12]' : ''} ${isSelectedWeekRow && dayIndex === 6 ? 'rounded-r-lg' : ''}`}>
                               {outOfRange ? (
-                                <div className="mx-auto flex h-8 w-full max-w-10 items-center justify-center rounded-lg text-sm text-rasoi-ink/15 dark:text-white/10">
+                                <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-full text-sm text-rasoi-ink/15 dark:text-white/10">
                                   {inMonth ? d.getDate() : ''}
                                 </div>
                               ) : (
@@ -311,17 +528,18 @@ export default function MealPlannerPage() {
                                   type="button"
                                   onClick={() => handleCalendarSelectDate(d)}
                                   className={[
-                                    'relative mx-auto flex h-8 w-full max-w-10 items-center justify-center rounded-lg text-sm transition-colors',
+                                    'relative mx-auto flex h-9 w-9 items-center justify-center rounded-full text-sm transition-colors',
                                     inMonth ? 'text-rasoi-role-text' : 'text-rasoi-ink/25 dark:text-white/20',
                                     isSunday && inMonth ? '!text-red-500 dark:!text-red-400' : '',
                                     isTodayDate ? 'ring-1 ring-rasoi-primary/40 font-semibold' : '',
-                                    isSelected ? 'font-semibold' : '',
+                                    isSelected && plannerView === 'day' ? 'bg-rasoi-primary/[0.12] font-semibold' : '',
+                                    isSelected && plannerView === 'week' ? 'font-semibold' : '',
                                     'hover:bg-rasoi-ink/[0.05] dark:hover:bg-white/[0.06]',
                                   ].join(' ')}
                                   title={key}
                                 >
                                   {d.getDate()}
-                                  {hasMeals && <span className={`absolute bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full ${isSunday ? 'bg-red-500' : 'bg-rasoi-primary'}`} />}
+                                  {hasMeals && <span className="absolute bottom-1 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-rasoi-success-accent" />}
                                 </button>
                               )}
                             </td>
@@ -348,12 +566,12 @@ export default function MealPlannerPage() {
         )}
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-7">
-        {weekDays.map((dateKey) => {
+      <div key={plannerView === 'day' ? `day-${selectedDateKey}` : `week-${toDateKey(weekStart)}`} className={`${plannerView === 'day' ? "grid gap-4" : "grid gap-4 md:grid-cols-2"} rasoi-fade-in`}>
+        {displayDays.map((dateKey) => {
           const day = plansByDate.get(dateKey);
           const meals = day?.meals ?? [];
           const isToday = dateKey === todayKey;
-          const canAdd = isWithinPlanningWindow(dateKey, todayKey, 21);
+          const canAdd = isWithinPlanningWindow(dateKey, todayKey, 28);
           const isPast = parseDateKey(dateKey) < parseDateKey(todayKey);
           const isSunday = parseDateKey(dateKey).getDay() === 0;
           const dayGroups = MEAL_SLOTS.map((slot) => ({ slot, items: meals.filter((m) => m.slot === slot) })).filter((g) => g.items.length > 0);
@@ -362,7 +580,7 @@ export default function MealPlannerPage() {
           return (
             <div
               key={dateKey}
-              className={`rasoi-card flex h-[340px] flex-col p-4 ${isToday ? 'ring-1 ring-rasoi-primary/40' : ''} ${isPast ? 'opacity-[0.92]' : ''}`}
+              className={`rasoi-card flex flex-col p-4 ${plannerView === 'day' ? 'min-h-[240px]' : 'h-[340px]'} ${isToday ? 'ring-1 ring-rasoi-primary/40' : ''} ${isPast ? 'opacity-[0.92]' : ''}`}
             >
               <div className="mb-3 flex items-start justify-between gap-2">
                 <div>
@@ -381,27 +599,40 @@ export default function MealPlannerPage() {
                     </span>
                   )}
                   {dayGroups.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setExpandedKeys((prev) => {
-                          const next = { ...prev };
-                          for (const g of dayGroups) next[`${dateKey}:${g.slot}`] = !allExpanded;
-                          return next;
-                        });
-                      }}
-                      className="inline-flex h-6 w-6 items-center justify-center rounded-md text-rasoi-ink/45 transition-colors hover:bg-rasoi-ink/[0.05] hover:text-rasoi-ink dark:text-white/40 dark:hover:bg-white/[0.06] dark:hover:text-white/75"
-                      title={allExpanded ? 'Collapse all slots' : 'Expand all slots'}
-                      aria-label={allExpanded ? 'Collapse all slots' : 'Expand all slots'}
-                    >
-                      {allExpanded ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />}
-                    </button>
+                    <Tooltip title={allExpanded ? 'Collapse all slots' : 'Expand all slots'}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setExpandedKeys((prev) => {
+                            const next = { ...prev };
+                            for (const g of dayGroups) next[`${dateKey}:${g.slot}`] = !allExpanded;
+                            return next;
+                          });
+                        }}
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-full text-rasoi-ink/45 transition-colors hover:bg-rasoi-ink/[0.05] hover:text-rasoi-ink dark:text-white/40 dark:hover:bg-white/[0.06] dark:hover:text-white/75"
+                        aria-label={allExpanded ? 'Collapse all slots' : 'Expand all slots'}
+                      >
+                        {allExpanded ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />}
+                      </button>
+                    </Tooltip>
+                  )}
+                  {dayGroups.length > 0 && canAdd && (
+                    <Tooltip title="Delete day plan">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteDayPlan(dateKey)}
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-full text-rasoi-error-accent transition-colors hover:bg-rasoi-error-accent/10 hover:text-rasoi-error-accent"
+                        aria-label="Delete day plan"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </Tooltip>
                   )}
                 </div>
               </div>
 
-              <div className="relative min-h-0 flex-1">
-                <div className="flex h-full flex-col gap-2 overflow-y-auto pr-0.5">
+              <div className={plannerView === 'day' ? "relative flex-1" : "relative min-h-0 flex-1"}>
+                <div className={plannerView === 'day' ? "flex flex-col gap-2" : "flex h-full flex-col gap-2 overflow-y-auto pr-0.5"}>
                 {meals.length === 0 ? (
                   <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-rasoi-ink/10 px-2 py-4 text-center text-xs text-rasoi-ink/40 dark:border-white/10 dark:text-white/30">
                     No meals planned
@@ -413,23 +644,39 @@ export default function MealPlannerPage() {
                     .map((group) => {
                       const slotColor = SLOT_DOT_COLORS[group.slot];
                       const expandKey = `${dateKey}:${group.slot}`;
-                      const expanded = !!expandedKeys[expandKey];
+                      const expanded = isExpanded(expandKey);
                       return (
                         <div key={group.slot} className="space-y-1">
-                          <button
-                            type="button"
-                            onClick={() => toggleExpanded(expandKey)}
-                            className="flex w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left"
+                          <div
+                            className="flex w-full items-center gap-1 rounded-lg border px-2.5 py-1.5"
                             style={{
                               borderColor: `color-mix(in srgb, ${slotColor} 35%, transparent)`,
                               backgroundColor: `color-mix(in srgb, ${slotColor} 12%, transparent)`,
                             }}
                           >
-                            <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: slotColor }} />
-                            <span className="min-w-0 flex-1 truncate text-xs font-semibold text-rasoi-role-text">{SLOT_LABELS[group.slot]}</span>
-                            <span className="text-[10px] text-rasoi-ink/45 dark:text-white/40">{group.items.length}</span>
-                            <ChevronDown size={13} className={`shrink-0 text-rasoi-ink/45 transition-transform dark:text-white/40 ${expanded ? '' : '-rotate-90'}`} />
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleExpanded(expandKey)}
+                              className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                            >
+                              <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: slotColor }} />
+                              <span className="min-w-0 flex-1 truncate text-xs font-semibold text-rasoi-role-text">{SLOT_LABELS[group.slot]}</span>
+                              <span className="text-[10px] text-rasoi-ink/45 dark:text-white/40">{group.items.length}</span>
+                              <ChevronDown size={13} className={`shrink-0 text-rasoi-ink/45 transition-transform dark:text-white/40 ${expanded ? '' : '-rotate-90'}`} />
+                            </button>
+                            {canAdd && (
+                              <Tooltip title="Delete slot plan">
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteSlotPlan(dateKey, group.slot)}
+                                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-rasoi-error-accent transition-colors hover:bg-rasoi-error-accent/10 hover:text-rasoi-error-accent"
+                                  aria-label={`Delete ${SLOT_LABELS[group.slot]} plan`}
+                                >
+                                  <Trash2 size={12} />
+                                </button>
+                              </Tooltip>
+                            )}
+                          </div>
                           {expanded && group.items.map((meal) => {
                             const recipe = recipeById.get(meal.recipeId);
                             const recipeName = recipe?.name ?? 'Recipe not found';
@@ -437,7 +684,7 @@ export default function MealPlannerPage() {
                             return (
                               <div
                                 key={meal.id}
-                                className="group ml-2 flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-rasoi-ink/[0.03] dark:hover:bg-white/[0.04]"
+                                className="group flex items-center gap-2 rounded-md pl-5 pr-2.5 py-1.5 hover:bg-rasoi-ink/[0.03] dark:hover:bg-white/[0.04]"
                               >
                                 {foodLabel ? <FoodLabelIndicator state={foodLabel} size={13} className="shrink-0" /> : <span className="h-3 w-3 shrink-0 rounded-full border border-rasoi-ink/15 dark:border-white/15" />}
                                 {recipe ? (
@@ -454,15 +701,17 @@ export default function MealPlannerPage() {
                                     {recipeName}
                                   </p>
                                 )}
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemove(dateKey, meal.id, recipeName)}
-                                  className="shrink-0 rounded-md p-0.5 text-rasoi-ink/35 opacity-70 transition hover:bg-black/5 hover:text-rasoi-danger-accent group-hover:opacity-100 dark:text-white/35 dark:hover:bg-white/10"
-                                  aria-label="Remove meal"
-                                  title="Remove meal"
-                                >
-                                  <Trash2 size={12} />
-                                </button>
+                                {canAdd && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemove(dateKey, meal.id, recipeName)}
+                                    className="shrink-0 rounded-md p-0.5 text-rasoi-error-accent transition hover:bg-rasoi-error-accent/10 hover:text-rasoi-error-accent dark:text-rasoi-error-accent dark:hover:bg-rasoi-error-accent/10"
+                                    aria-label="Remove meal"
+                                    title="Remove meal"
+                                  >
+                                    <Trash2 size={12} />
+                                  </button>
+                                )}
                               </div>
                             );
                           })}
@@ -471,11 +720,11 @@ export default function MealPlannerPage() {
                     })
                 )}
                 </div>
-                {meals.length >= 6 && (
+                {plannerView !== 'day' && meals.length >= 6 && (
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-white/90 to-transparent dark:from-[#1a1a1a]/90" />
                 )}
               </div>
-              {meals.length >= 6 && (
+              {plannerView !== 'day' && meals.length >= 6 && (
                 <p className="mt-1 text-center text-[10px] text-rasoi-ink/40 dark:text-white/35">Scroll for more</p>
               )}
 
@@ -582,7 +831,7 @@ export default function MealPlannerPage() {
             />
           </div>
           <p className="text-xs text-rasoi-ink/50 dark:text-white/40">
-            You can plan meals from today up to 3 weeks ahead. Past days are view-only.
+            You can plan meals from today up to a month ahead. Past days are view-only.
           </p>
         </div>
       </Modal>

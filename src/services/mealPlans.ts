@@ -77,7 +77,7 @@ export function addDays(date: Date, days: number): Date {
   return d;
 }
 
-export function isWithinPlanningWindow(dateKey: string, todayKey: string, maxFutureDays = 21): boolean {
+export function isWithinPlanningWindow(dateKey: string, todayKey: string, maxFutureDays = 28): boolean {
   const date = parseDateKey(dateKey);
   const today = parseDateKey(todayKey);
   date.setHours(0, 0, 0, 0);
@@ -153,7 +153,33 @@ export async function removeMealFromDay(date: string, mealItemId: string): Promi
   return next;
 }
 
+export async function removeSlotFromDay(date: string, slot: MealSlot): Promise<MealPlanDay | null> {
+  const existing = await getMealPlanByDate(date);
+  if (!existing) return null;
+  const nextMeals = existing.meals.filter((m) => m.slot !== slot);
+  if (nextMeals.length === 0) {
+    await deleteRecord('meal_plans', date);
+    return { ...existing, meals: [], updatedAt: new Date().toISOString() };
+  }
+  const next: MealPlanDay = { ...existing, meals: sortMeals(nextMeals), updatedAt: new Date().toISOString() };
+  await putRecord('meal_plans', next.id, next, extra(next));
+  return next;
+}
+
 export async function deleteMealPlanDay(date: string): Promise<void> {
   if (!isDateKey(date)) return;
   await deleteRecord('meal_plans', date);
+}
+
+export async function loadPastMealPlans(todayKey: string): Promise<MealPlanDay[]> {
+  const plans = await loadMealPlans();
+  return plans.filter((p) => p.date < todayKey);
+}
+
+export async function deletePastMealPlans(todayKey: string): Promise<number> {
+  const past = await loadPastMealPlans(todayKey);
+  for (const p of past) {
+    await deleteRecord('meal_plans', p.date);
+  }
+  return past.length;
 }
