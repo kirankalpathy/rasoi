@@ -15,7 +15,7 @@ export default function SettingsPage() {
   const sections = useMemo<SplitViewSection[]>(
     () => [
       { id: 'appearance', label: t('settings.appearance.title'), icon: Palette, content: <AppearanceCard /> },
-      { id: 'storage', label: 'Storage', icon: HardDrive, content: <StorageCard /> },
+      { id: 'storage', label: t('settings.storage.title'), icon: HardDrive, content: <StorageCard /> },
       { id: 'updates', label: t('settings.about.updates.title'), icon: RefreshCw, content: <UpdatesCard /> },
       { id: 'about', label: t('settings.about.title'), icon: Info, content: <AboutCard /> },
     ],

@@ -11,10 +11,13 @@ export const MEAL_SLOT_ORDER = {
 
 export const MEAL_SLOTS: MealSlot[] = ['breakfast', 'brunch', 'lunch', 'snack', 'dinner', 'adhoc'];
 
+export type MealPlanStatus = 'planned' | 'prepared' | 'deferred';
+
 export interface MealPlanItem {
   id: string;
   slot: MealSlot;
   recipeId: string;
+  status?: MealPlanStatus;
 }
 
 export interface MealPlanDay {

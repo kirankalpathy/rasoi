@@ -31,6 +31,8 @@
 - Calendar supports month/week/day navigation, week numbers, planned-day indicators, Sunday highlighting, and editable-range limits.
 - Add meals per day by slot (**Breakfast, Brunch, Lunch, Snack, Dinner, Ad-hoc**) with fuzzy recipe picker; same recipe cannot be added twice to the same slot/day.
 - Day cards show slot-grouped meals (collapsible), meal counts, expand/collapse-all, delete-meal/slot/day actions, and Veg Only restrictions.
+- Today’s meals support **Accept** / **Defer** / **Undo** status actions (stored in DB), with semantic status chips/counts and non-clickable resolved rows.
+- Overview shows a **Meals Planned (today)** stat card and a **Plan Meals** quick action.
 - Added **Storage → Optimize Storage** in Settings to review and clear past meal-plan records.
 
 ### Search & UI

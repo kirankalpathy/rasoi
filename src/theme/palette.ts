@@ -27,13 +27,13 @@ export const palette = {
   onPrimaryDark: '#1C0D04',
   onError: '#FFF7F2',
   semanticLight: {
-    info: '#D46515',
+    info: '#2F7DD6',
     success: '#5E8B22',
     warning: '#D9820B',
     error: '#C62828',
   },
   semanticDark: {
-    info: '#EB7C1E',
+    info: '#5AA2EB',
     success: '#80B134',
     warning: '#F7AE34',
     error: '#EF5350',

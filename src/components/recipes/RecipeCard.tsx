@@ -39,7 +39,7 @@ export default function RecipeCard({ recipe, onOpen, onEdit, onDelete, onRemove,
     modal.info({
       title: t('cookMode.vegOnly'),
       content: <VegOnlyModeMessage />,
-      okText: 'OK',
+      okText: t('common.ok'),
       centered: true,
     });
   };
@@ -86,8 +86,8 @@ export default function RecipeCard({ recipe, onOpen, onEdit, onDelete, onRemove,
         ) : null}
         {onMoveLeft || onMoveRight ? (
           <div className="absolute left-1/2 top-2 z-10 flex -translate-x-1/2 items-center gap-1" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-            <IconButton tooltip="Move before" ariaLabel="Move before" type="text" size="small" disabled={disableMoveLeft} onClick={(e) => { onMoveLeft?.(); (e.currentTarget as HTMLElement).blur(); }} className="!h-8 !w-8 !min-w-0 !rounded-full !border-0 !bg-white/75 !p-0 !text-rasoi-ink/70 !shadow-none backdrop-blur-sm hover:!bg-white/95 hover:!text-rasoi-ink hover:!shadow-sm disabled:!bg-white/45 disabled:!text-rasoi-ink/30 dark:!bg-black/40 dark:!text-white/80 dark:hover:!bg-black/60 dark:hover:!shadow-sm dark:disabled:!bg-black/25 dark:disabled:!text-white/30" icon={<ChevronLeft size={16} />} />
-            <IconButton tooltip="Move after" ariaLabel="Move after" type="text" size="small" disabled={disableMoveRight} onClick={(e) => { onMoveRight?.(); (e.currentTarget as HTMLElement).blur(); }} className="!h-8 !w-8 !min-w-0 !rounded-full !border-0 !bg-white/75 !p-0 !text-rasoi-ink/70 !shadow-none backdrop-blur-sm hover:!bg-white/95 hover:!text-rasoi-ink hover:!shadow-sm disabled:!bg-white/45 disabled:!text-rasoi-ink/30 dark:!bg-black/40 dark:!text-white/80 dark:hover:!bg-black/60 dark:hover:!shadow-sm dark:disabled:!bg-black/25 dark:disabled:!text-white/30" icon={<ChevronRight size={16} />} />
+            <IconButton tooltip={t('recipes.moveBefore')} ariaLabel={t('recipes.moveBefore')} type="text" size="small" disabled={disableMoveLeft} onClick={(e) => { onMoveLeft?.(); (e.currentTarget as HTMLElement).blur(); }} className="!h-8 !w-8 !min-w-0 !rounded-full !border-0 !bg-white/75 !p-0 !text-rasoi-ink/70 !shadow-none backdrop-blur-sm hover:!bg-white/95 hover:!text-rasoi-ink hover:!shadow-sm disabled:!bg-white/45 disabled:!text-rasoi-ink/30 dark:!bg-black/40 dark:!text-white/80 dark:hover:!bg-black/60 dark:hover:!shadow-sm dark:disabled:!bg-black/25 dark:disabled:!text-white/30" icon={<ChevronLeft size={16} />} />
+            <IconButton tooltip={t('recipes.moveAfter')} ariaLabel={t('recipes.moveAfter')} type="text" size="small" disabled={disableMoveRight} onClick={(e) => { onMoveRight?.(); (e.currentTarget as HTMLElement).blur(); }} className="!h-8 !w-8 !min-w-0 !rounded-full !border-0 !bg-white/75 !p-0 !text-rasoi-ink/70 !shadow-none backdrop-blur-sm hover:!bg-white/95 hover:!text-rasoi-ink hover:!shadow-sm disabled:!bg-white/45 disabled:!text-rasoi-ink/30 dark:!bg-black/40 dark:!text-white/80 dark:hover:!bg-black/60 dark:hover:!shadow-sm dark:disabled:!bg-black/25 dark:disabled:!text-white/30" icon={<ChevronRight size={16} />} />
           </div>
         ) : null}
       </ImagePreview>

@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react';
 import { useCookModeSettings } from '../../context/CookModeSettingsContext';
+import { useI18n } from '../../i18n';
 import FoodLabelIndicator from './FoodLabelIndicator';
 
 export function VegOnlyModeMessage() {
+  const { t } = useI18n();
   return (
     <>
-      You are currently in <b>Veg Only</b> mode and may not be able to interact with a few recipes.
+      {t('common.vegOnlyNoticePrefix')} <b>{t('common.vegOnlyMode')}</b> {t('common.vegOnlyNoticeSuffix')}
     </>
   );
 }
 
 export default function VegOnlyNotice() {
-  const { settings: cookSettings, update: updateCookSettings } = useCookModeSettings();
+  const { t } = useI18n();
+  const { settings: cookSettings, update } = useCookModeSettings();
   const [mounted, setMounted] = useState(cookSettings.vegOnly);
   const [visible, setVisible] = useState(false);
 
@@ -22,15 +25,15 @@ export default function VegOnlyNotice() {
       return () => cancelAnimationFrame(raf);
     }
     setVisible(false);
-    const t = window.setTimeout(() => setMounted(false), 180);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => setMounted(false), 180);
+    return () => window.clearTimeout(timer);
   }, [cookSettings.vegOnly]);
 
   if (!mounted) return null;
 
   return (
     <div
-      className="flex items-center justify-between gap-3 rounded-xl border border-rasoi-success-accent/20 bg-emerald-50/90 px-3 py-2 text-sm text-rasoi-role-text transition-all duration-200 ease-out motion-reduce:transition-none dark:bg-emerald-500/[0.08]"
+      className="flex items-center justify-between gap-3 rounded-xl border border-rasoi-success/25 bg-rasoi-success/[0.08] px-3 py-2 text-sm text-rasoi-role-text transition-all duration-200 ease-out motion-reduce:transition-none dark:border-rasoi-success/30 dark:bg-rasoi-success/[0.10]"
       style={{
         opacity: visible ? 1 : 0,
         transform: visible ? 'translateY(0)' : 'translateY(-4px)',
@@ -44,10 +47,10 @@ export default function VegOnlyNotice() {
       </div>
       <button
         type="button"
-        onClick={() => updateCookSettings({ vegOnly: false })}
-        className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-rasoi-ink/60 transition-colors hover:bg-rasoi-ink/[0.05] hover:text-rasoi-ink dark:text-white/60 dark:hover:bg-white/[0.06] dark:hover:text-white"
+        onClick={() => void update({ vegOnly: false })}
+        className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-rasoi-success transition-colors hover:bg-rasoi-success/[0.08] hover:text-rasoi-success"
       >
-        Turn off
+        {t('common.turnOff')}
       </button>
     </div>
   );

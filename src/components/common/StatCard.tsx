@@ -57,11 +57,12 @@ interface StatCardProps {
   align?: 'left' | 'right';
   layout?: 'default' | 'stacked';
   onClick?: () => void;
+  action?: ReactNode;
   className?: string;
   valueClassName?: string;
 }
 
-export default function StatCard({ icon, label, value, subtext, tint = 'primary', align = 'left', layout = 'default', onClick, className, valueClassName }: StatCardProps) {
+export default function StatCard({ icon, label, value, subtext, tint = 'primary', align = 'left', layout = 'default', onClick, action, className, valueClassName }: StatCardProps) {
   const c = TINTS[tint];
   const right = align === 'right';
   const Comp = onClick ? 'button' : 'div';
@@ -76,7 +77,12 @@ export default function StatCard({ icon, label, value, subtext, tint = 'primary'
         <span className={cn('grid h-9 w-9 place-items-center rounded-lg', c.icon)}>{icon}</span>
         <div className={cn('mt-3 text-3xl font-semibold leading-none tabular-nums', c.value, valueClassName)}>{value}</div>
         <div className={cn('mt-2 text-sm font-medium', c.label)}>{label}</div>
-        {subtext ? <div className={cn('mt-1 text-xs opacity-75', c.label)}>{subtext}</div> : null}
+        {subtext || action ? (
+          <div className="mt-1 flex items-center justify-between gap-2">
+            {subtext ? <div className={cn('text-xs opacity-75', c.label)}>{subtext}</div> : <span />}
+            {action ? <div className="shrink-0">{action}</div> : null}
+          </div>
+        ) : null}
       </Comp>
     );
   }

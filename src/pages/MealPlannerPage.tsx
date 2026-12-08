@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { App, Button, Modal, Select, Tag, Tooltip } from 'antd';
-import { ChevronDown, ChevronsDownUp, ChevronsUpDown, ChevronLeft, ChevronRight, Plus, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, ChevronLeft, ChevronRight, Clock3, Plus, Trash2, Undo2, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '../components/common/toast/ToastProvider';
 import PageHeader from '../components/common/PageHeader';
@@ -23,6 +23,7 @@ import {
   parseDateKey,
   removeMealFromDay,
   removeSlotFromDay,
+  updateMealStatusInDay,
   startOfWeek,
   toDateKey,
 } from '../services/mealPlans';
@@ -42,7 +43,7 @@ const SLOT_DOT_COLORS: Record<MealSlot, string> = {
   lunch: 'var(--rasoi-success-accent)',
   snack: 'var(--rasoi-info-accent)',
   dinner: 'var(--rasoi-primary)',
-  adhoc: '#8A7B72',
+  adhoc: 'var(--rasoi-role-muted)',
 };
 
 
@@ -229,6 +230,22 @@ export default function MealPlannerPage() {
       message.error(err instanceof Error ? err.message : 'Could not add meal.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleStatus = async (date: string, mealItemId: string, recipeName: string, status: 'planned' | 'prepared' | 'deferred') => {
+    if (date !== todayKey) return;
+    try {
+      await updateMealStatusInDay(date, mealItemId, status);
+      if (status === 'prepared') {
+        toast.success(`${recipeName} was marked as prepared.`);
+      } else if (status === 'deferred') {
+        toast.warning(`${recipeName} was deferred from the plan.`);
+      } else {
+        toast.info(`${recipeName} was reset.`);
+      }
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Could not update meal status.');
     }
   };
 
@@ -473,7 +490,7 @@ export default function MealPlannerPage() {
                 <tr className="text-rasoi-ink/45 dark:text-white/40">
                   <th className="w-10 px-1 py-2 font-medium">Wk</th>
                   {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-                    <th key={d} className={`px-1 py-2 font-medium ${d === 'Sun' ? 'text-red-500 dark:text-red-400' : ''}`}>{d}</th>
+                    <th key={d} className={`px-1 py-2 font-medium ${d === 'Sun' ? 'text-rasoi-error-accent' : ''}`}>{d}</th>
                   ))}
                 </tr>
               </thead>
@@ -554,16 +571,6 @@ export default function MealPlannerPage() {
           </div>
 
         </div>
-        {false && (
-          <div className="rasoi-card p-4">
-            <p className="text-sm font-semibold text-rasoi-role-text">Meal slots</p>
-            <div className="mt-3 flex flex-col items-start gap-2">
-              {MEAL_SLOTS.map((slot) => (
-                <SlotPill key={slot} slot={slot} />
-              ))}
-            </div>
-          </div>
-        )}
       </div>
 
       <div key={plannerView === 'day' ? `day-${selectedDateKey}` : `week-${toDateKey(weekStart)}`} className={`${plannerView === 'day' ? "grid gap-4" : "grid gap-4 md:grid-cols-2"} rasoi-fade-in`}>
@@ -576,6 +583,8 @@ export default function MealPlannerPage() {
           const isSunday = parseDateKey(dateKey).getDay() === 0;
           const dayGroups = MEAL_SLOTS.map((slot) => ({ slot, items: meals.filter((m) => m.slot === slot) })).filter((g) => g.items.length > 0);
           const allExpanded = dayGroups.length > 0 && dayGroups.every((g) => !!expandedKeys[`${dateKey}:${g.slot}`]);
+          const preparedCount = meals.filter((m) => m.status === 'prepared').length;
+          const deferredCount = meals.filter((m) => m.status === 'deferred').length;
 
           return (
             <div
@@ -593,10 +602,28 @@ export default function MealPlannerPage() {
                 </div>
                 <div className="flex items-center gap-1.5">
                   {isToday && <Tag color="green" className="!m-0">Today</Tag>}
+                  {preparedCount > 0 && (
+                    <Tooltip title="Accepted meals">
+                      <span className="inline-flex h-5 items-center gap-1 rounded-full bg-rasoi-success/[0.12] px-1.5 text-[10px] font-semibold text-rasoi-success-accent">
+                        <Check size={10} />
+                        {preparedCount}
+                      </span>
+                    </Tooltip>
+                  )}
+                  {deferredCount > 0 && (
+                    <Tooltip title="Deferred meals">
+                      <span className="inline-flex h-5 items-center gap-1 rounded-full bg-rasoi-warning/[0.12] px-1.5 text-[10px] font-semibold text-rasoi-warning-accent">
+                        <Clock3 size={10} />
+                        {deferredCount}
+                      </span>
+                    </Tooltip>
+                  )}
                   {meals.length > 0 && (
-                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rasoi-primary/[0.1] px-1.5 text-[10px] font-semibold text-rasoi-primary">
-                      {meals.length}
-                    </span>
+                    <Tooltip title="Total meals">
+                      <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rasoi-primary/[0.1] px-1.5 text-[10px] font-semibold text-rasoi-primary">
+                        {meals.length}
+                      </span>
+                    </Tooltip>
                   )}
                   {dayGroups.length > 0 && (
                     <Tooltip title={allExpanded ? 'Collapse all slots' : 'Expand all slots'}>
@@ -645,6 +672,8 @@ export default function MealPlannerPage() {
                       const slotColor = SLOT_DOT_COLORS[group.slot];
                       const expandKey = `${dateKey}:${group.slot}`;
                       const expanded = isExpanded(expandKey);
+                      const slotPrepared = group.items.filter((m) => (m as { status?: string }).status === 'prepared').length;
+                      const slotDeferred = group.items.filter((m) => (m as { status?: string }).status === 'deferred').length;
                       return (
                         <div key={group.slot} className="space-y-1">
                           <div
@@ -661,7 +690,23 @@ export default function MealPlannerPage() {
                             >
                               <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: slotColor }} />
                               <span className="min-w-0 flex-1 truncate text-xs font-semibold text-rasoi-role-text">{SLOT_LABELS[group.slot]}</span>
-                              <span className="text-[10px] text-rasoi-ink/45 dark:text-white/40">{group.items.length}</span>
+                              {slotPrepared > 0 && (
+                                <Tooltip title="Accepted meals">
+                                  <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-rasoi-success-accent">
+                                    <Check size={10} />{slotPrepared}
+                                  </span>
+                                </Tooltip>
+                              )}
+                              {slotDeferred > 0 && (
+                                <Tooltip title="Deferred meals">
+                                  <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-rasoi-warning-accent">
+                                    <Clock3 size={10} />{slotDeferred}
+                                  </span>
+                                </Tooltip>
+                              )}
+                              <Tooltip title="Total meals">
+                                <span className="text-[10px] text-rasoi-ink/45 dark:text-white/40">{group.items.length}</span>
+                              </Tooltip>
                               <ChevronDown size={13} className={`shrink-0 text-rasoi-ink/45 transition-transform dark:text-white/40 ${expanded ? '' : '-rotate-90'}`} />
                             </button>
                             {canAdd && (
@@ -681,36 +726,98 @@ export default function MealPlannerPage() {
                             const recipe = recipeById.get(meal.recipeId);
                             const recipeName = recipe?.name ?? 'Recipe not found';
                             const foodLabel = recipe ? dietaryCategoryToFoodLabel(recipe.dietaryCategory) : null;
+                            const status = (meal as { status?: string }).status ?? 'planned';
+                            const isPrepared = status === 'prepared';
+                            const isDeferred = status === 'deferred';
+                            const isResolved = isPrepared || isDeferred;
+                            const nameClass = isPrepared
+                              ? 'text-rasoi-success-accent line-through decoration-rasoi-success-accent/60'
+                              : isDeferred
+                                ? 'text-rasoi-warning-accent line-through decoration-rasoi-warning-accent/60'
+                                : 'text-rasoi-role-text hover:text-rasoi-primary';
                             return (
                               <div
                                 key={meal.id}
-                                className="group flex items-center gap-2 rounded-md pl-5 pr-2.5 py-1.5 hover:bg-rasoi-ink/[0.03] dark:hover:bg-white/[0.04]"
+                                className={`group flex items-center gap-2 rounded-md pl-5 pr-2.5 py-1.5 ${isResolved ? 'bg-rasoi-ink/[0.02] dark:bg-white/[0.02]' : 'hover:bg-rasoi-ink/[0.03] dark:hover:bg-white/[0.04]'}`}
                               >
-                                {foodLabel ? <FoodLabelIndicator state={foodLabel} size={13} className="shrink-0" /> : <span className="h-3 w-3 shrink-0 rounded-full border border-rasoi-ink/15 dark:border-white/15" />}
-                                {recipe ? (
+                                <span className={isResolved ? 'inline-flex shrink-0 grayscale opacity-60' : 'inline-flex shrink-0'}>
+                                  {foodLabel ? <FoodLabelIndicator state={foodLabel} size={13} className="shrink-0" /> : <span className="h-3 w-3 shrink-0 rounded-full border border-rasoi-ink/15 dark:border-white/15" />}
+                                </span>
+                                {recipe && !isResolved ? (
                                   <button
                                     type="button"
                                     onClick={() => navigate(`/recipes/${recipe.id}`)}
-                                    className="min-w-0 flex-1 truncate text-left text-xs font-medium text-rasoi-role-text hover:text-rasoi-primary"
+                                    className={`min-w-0 flex-1 truncate text-left text-xs font-medium transition-colors ${nameClass}`}
                                     title={recipeName}
                                   >
                                     {recipeName}
                                   </button>
                                 ) : (
-                                  <p className="min-w-0 flex-1 truncate text-xs font-medium text-rasoi-ink/45 dark:text-white/40" title={recipeName}>
+                                  <p className={`min-w-0 flex-1 truncate text-xs font-medium ${isResolved ? nameClass : 'text-rasoi-ink/45 dark:text-white/40'}`} title={recipeName}>
                                     {recipeName}
                                   </p>
                                 )}
-                                {canAdd && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRemove(dateKey, meal.id, recipeName)}
-                                    className="shrink-0 rounded-md p-0.5 text-rasoi-error-accent transition hover:bg-rasoi-error-accent/10 hover:text-rasoi-error-accent dark:text-rasoi-error-accent dark:hover:bg-rasoi-error-accent/10"
-                                    aria-label="Remove meal"
-                                    title="Remove meal"
-                                  >
-                                    <Trash2 size={12} />
-                                  </button>
+                                {isPrepared && (
+                                  <Tooltip title="Accepted">
+                                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rasoi-success/[0.12] px-1.5 py-0.5 text-[10px] font-medium text-rasoi-success-accent">
+                                      <Check size={10} />
+                                    </span>
+                                  </Tooltip>
+                                )}
+                                {isDeferred && (
+                                  <Tooltip title="Deferred">
+                                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rasoi-warning/[0.12] px-1.5 py-0.5 text-[10px] font-medium text-rasoi-warning-accent">
+                                      <Clock3 size={10} />
+                                    </span>
+                                  </Tooltip>
+                                )}
+                                {canAdd && isToday && !isResolved && (
+                                  <>
+                                    <Tooltip title="Accept Meal Preparation">
+                                      <button
+                                        type="button"
+                                        onClick={() => void handleStatus(dateKey, meal.id, recipeName, 'prepared')}
+                                        className="shrink-0 rounded-md p-0.5 text-rasoi-success-accent transition hover:bg-rasoi-success/[0.12]"
+                                        aria-label="Accept meal"
+                                      >
+                                        <Check size={12} />
+                                      </button>
+                                    </Tooltip>
+                                    <Tooltip title="Defer Meal Preparation">
+                                      <button
+                                        type="button"
+                                        onClick={() => void handleStatus(dateKey, meal.id, recipeName, 'deferred')}
+                                        className="shrink-0 rounded-md p-0.5 text-rasoi-warning-accent transition hover:bg-rasoi-warning/[0.12]"
+                                        aria-label="Defer meal"
+                                      >
+                                        <Clock3 size={12} />
+                                      </button>
+                                    </Tooltip>
+                                  </>
+                                )}
+                                {canAdd && isToday && isResolved && (
+                                  <Tooltip title="Undo">
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleStatus(dateKey, meal.id, recipeName, 'planned')}
+                                      className="shrink-0 rounded-md p-0.5 text-rasoi-ink/55 transition hover:bg-rasoi-ink/[0.06] hover:text-rasoi-ink dark:text-white/55 dark:hover:bg-white/[0.08] dark:hover:text-white"
+                                      aria-label="Undo meal status"
+                                    >
+                                      <Undo2 size={12} />
+                                    </button>
+                                  </Tooltip>
+                                )}
+                                {canAdd && !isResolved && (
+                                  <Tooltip title="Remove meal">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemove(dateKey, meal.id, recipeName)}
+                                      className="shrink-0 rounded-md p-0.5 text-rasoi-error-accent transition hover:bg-rasoi-error-accent/10 hover:text-rasoi-error-accent dark:text-rasoi-error-accent dark:hover:bg-rasoi-error-accent/10"
+                                      aria-label="Remove meal"
+                                    >
+                                      <Trash2 size={12} />
+                                    </button>
+                                  </Tooltip>
                                 )}
                               </div>
                             );
@@ -721,7 +828,7 @@ export default function MealPlannerPage() {
                 )}
                 </div>
                 {plannerView !== 'day' && meals.length >= 6 && (
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-white/90 to-transparent dark:from-[#1a1a1a]/90" />
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-white/90 to-transparent dark:from-rasoi-surface/90" />
                 )}
               </div>
               {plannerView !== 'day' && meals.length >= 6 && (

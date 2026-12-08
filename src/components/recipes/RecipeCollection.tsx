@@ -412,8 +412,8 @@ export default function RecipeCollection({
           <Empty
             description={(
               <div>
-                <p className="text-sm font-medium text-rasoi-role-text">{hasNonDefaultState ? 'No matching recipes' : emptyTitle}</p>
-                <p className="mt-1 text-sm text-rasoi-ink/55 dark:text-white/50">{hasNonDefaultState ? 'Try adjusting your search, filters, sort, or group settings.' : emptyDescription}</p>
+                <p className="text-sm font-medium text-rasoi-role-text">{hasNonDefaultState ? t('recipes.list.noMatch') : emptyTitle}</p>
+                <p className="mt-1 text-sm text-rasoi-ink/55 dark:text-white/50">{hasNonDefaultState ? t('recipes.list.noMatchDescription') : emptyDescription}</p>
               </div>
             )}
           >

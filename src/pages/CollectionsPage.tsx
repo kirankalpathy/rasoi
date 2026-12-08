@@ -229,7 +229,7 @@ export default function CollectionsPage() {
               allowClear
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search"
+              placeholder={t('collections.searchPlaceholder')}
               prefix={<Search size={14} className="text-rasoi-ink/40 dark:text-white/35" />}
               className="sm:max-w-xs"
             />
@@ -238,7 +238,7 @@ export default function CollectionsPage() {
               onChange={(v) => setFavOnly(v === 'fav')}
               className="sm:w-44"
               options={[
-                { value: 'all', label: 'All Collections' },
+                { value: 'all', label: t('collections.all') },
                 { value: 'fav', label: <span className="inline-flex items-center gap-2"><Heart size={14} className="text-red-500" />Favourites</span> },
               ]}
             />

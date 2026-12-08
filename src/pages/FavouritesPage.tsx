@@ -208,7 +208,7 @@ export default function FavouritesPage() {
               />
             </div>
             {hasNonDefaultState && (
-              <Button icon={<RotateCcw size={14} />} onClick={resetAll} className="!border-amber-500 !text-amber-600 hover:!bg-amber-500/10 hover:!border-amber-600 hover:!text-amber-700 dark:!border-amber-400 dark:!text-amber-400 dark:hover:!bg-amber-400/10">Reset</Button>
+              <Button icon={<RotateCcw size={14} />} onClick={resetAll} className="!border-rasoi-warning !text-rasoi-warning hover:!bg-rasoi-warning/[0.08]">{t('recipes.list.clearFilters')}</Button>
             )}
           </div>
         </div>
@@ -222,13 +222,13 @@ export default function FavouritesPage() {
         </div>
       ) : noMatches ? (
         <div className="rasoi-card p-10">
-          <Empty description={<div><p className="text-sm font-medium text-rasoi-role-text">No matching favourites</p><p className="mt-1 text-sm text-rasoi-ink/55 dark:text-white/50">Try adjusting your search or filters.</p></div>} />
+          <Empty description={<div><p className="text-sm font-medium text-rasoi-role-text">{t('recipes.list.noMatch')}</p><p className="mt-1 text-sm text-rasoi-ink/55 dark:text-white/50">{t('recipes.list.noMatchDescription')}</p></div>} />
         </div>
       ) : (
         <div className="space-y-8">
           {filteredCollections.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-sm font-semibold text-rasoi-role-text">Collections <span className="ml-1 text-xs font-normal text-rasoi-ink/45 dark:text-white/40">({filteredCollections.length})</span></h2>
+              <h2 className="text-sm font-semibold text-rasoi-role-text">{t('collections.title')} <span className="ml-1 text-xs font-normal text-rasoi-ink/45 dark:text-white/40">({filteredCollections.length})</span></h2>
               {viewMode === 'list' ? (
                 <div className="space-y-2">
                   {filteredCollections.map((collection, idx) => (
@@ -270,7 +270,7 @@ export default function FavouritesPage() {
 
           {filteredRecipes.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-sm font-semibold text-rasoi-role-text">Recipes <span className="ml-1 text-xs font-normal text-rasoi-ink/45 dark:text-white/40">({filteredRecipes.length})</span></h2>
+              <h2 className="text-sm font-semibold text-rasoi-role-text">{t('recipes.title')} <span className="ml-1 text-xs font-normal text-rasoi-ink/45 dark:text-white/40">({filteredRecipes.length})</span></h2>
               {viewMode === 'list' ? (
                 <div className="space-y-2">
                   {pagedRecipes.map((recipe, idx) => (

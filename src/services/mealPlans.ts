@@ -1,4 +1,4 @@
-import type { MealPlanDay, MealPlanDayInput, MealPlanItem, MealSlot } from '../types/mealPlan';
+import type { MealPlanDay, MealPlanDayInput, MealPlanItem, MealPlanStatus, MealSlot } from '../types/mealPlan';
 import { MEAL_SLOT_ORDER, MEAL_SLOTS } from '../types/mealPlan';
 import { allRecords, deleteRecord, getRecord, putRecord } from './sqlite';
 
@@ -18,12 +18,14 @@ function normalizeSlot(value: unknown): MealSlot {
 
 function normalizeMealItem(raw: unknown): MealPlanItem | null {
   if (!raw || typeof raw !== 'object') return null;
-  const item = raw as Partial<MealPlanItem>;
+  const item = raw as Partial<MealPlanItem & { status?: unknown }>;
   if (typeof item.recipeId !== 'string' || !item.recipeId) return null;
+  const status = item.status === 'prepared' || item.status === 'deferred' || item.status === 'planned' ? item.status : 'planned';
   return {
     id: typeof item.id === 'string' && item.id ? item.id : uid(),
     slot: normalizeSlot(item.slot),
     recipeId: item.recipeId,
+    status,
   };
 }
 
@@ -148,6 +150,15 @@ export async function removeMealFromDay(date: string, mealItemId: string): Promi
     await deleteRecord('meal_plans', date);
     return { ...existing, meals: [], updatedAt: new Date().toISOString() };
   }
+  const next: MealPlanDay = { ...existing, meals: nextMeals, updatedAt: new Date().toISOString() };
+  await putRecord('meal_plans', next.id, next, extra(next));
+  return next;
+}
+
+export async function updateMealStatusInDay(date: string, mealItemId: string, status: MealPlanStatus): Promise<MealPlanDay | null> {
+  const existing = await getMealPlanByDate(date);
+  if (!existing) return null;
+  const nextMeals = existing.meals.map((m) => (m.id === mealItemId ? { ...m, status } : m));
   const next: MealPlanDay = { ...existing, meals: nextMeals, updatedAt: new Date().toISOString() };
   await putRecord('meal_plans', next.id, next, extra(next));
   return next;

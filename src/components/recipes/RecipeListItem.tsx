@@ -35,7 +35,7 @@ export default function RecipeListItem({ recipe, onOpen, onEdit, onDelete, onRem
   const foodLabel = dietaryCategoryToFoodLabel(recipe.dietaryCategory);
   const vegOnlyBlocked = cookSettings.vegOnly && foodLabel !== 'veg';
   const showVegOnlyBlocked = () => {
-    modal.info({ title: t('cookMode.vegOnly'), content: <VegOnlyModeMessage />, okText: 'OK', centered: true });
+    modal.info({ title: t('cookMode.vegOnly'), content: <VegOnlyModeMessage />, okText: t('common.ok'), centered: true });
   };
 
   return (
@@ -73,15 +73,27 @@ export default function RecipeListItem({ recipe, onOpen, onEdit, onDelete, onRem
       <div className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
         {onMoveUp || onMoveDown ? (
           <div className="mr-1 flex items-center gap-0.5">
-            <IconButton tooltip="Move before" ariaLabel="Move before" icon={<ChevronUp size={16} />} type="text" size="small" disabled={disableMoveUp} onClick={(e) => { onMoveUp?.(); (e.currentTarget as HTMLElement).blur(); }} />
-            <IconButton tooltip="Move after" ariaLabel="Move after" icon={<ChevronDown size={16} />} type="text" size="small" disabled={disableMoveDown} onClick={(e) => { onMoveDown?.(); (e.currentTarget as HTMLElement).blur(); }} />
+            <IconButton tooltip={t('recipes.moveBefore')} ariaLabel={t('recipes.moveBefore')} icon={<ChevronUp size={16} />} type="text" size="small" disabled={disableMoveUp} onClick={(e) => { onMoveUp?.(); (e.currentTarget as HTMLElement).blur(); }} />
+            <IconButton tooltip={t('recipes.moveAfter')} ariaLabel={t('recipes.moveAfter')} icon={<ChevronDown size={16} />} type="text" size="small" disabled={disableMoveDown} onClick={(e) => { onMoveDown?.(); (e.currentTarget as HTMLElement).blur(); }} />
           </div>
         ) : null}
         {onRemove ? (
           <RemoveButton tooltip={t('collections.remove')} onClick={() => onRemove(recipe)} />
         ) : null}
-        {onEdit ? <EditButton onClick={() => onEdit(recipe)} /> : null}
-        {!onRemove && onDelete ? <DeleteButton onClick={() => onDelete(recipe)} /> : null}
+        {onEdit ? <EditButton onClick={() => { if (vegOnlyBlocked) { showVegOnlyBlocked(); return; } onEdit(recipe); }} /> : null}
+        {!onRemove && onDelete ? <DeleteButton onClick={() => {
+          if (vegOnlyBlocked) { showVegOnlyBlocked(); return; }
+          modal.confirm({
+            title: t('recipes.deleteConfirm.title', { recipe: recipe.name }),
+            content: t('recipes.deleteConfirm.body', { recipe: recipe.name }),
+            okText: t('common.delete'),
+            okButtonProps: { danger: true },
+            cancelText: t('common.cancel'),
+            centered: true,
+            icon: <span />,
+            onOk: () => onDelete(recipe),
+          });
+        }} /> : null}
       </div>
     </div>
   );

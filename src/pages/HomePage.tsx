@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from 'antd';
-import { ArrowRight, BookOpen, Globe, Heart, LibraryBig, Plus, UtensilsCrossed } from 'lucide-react';
+import { ArrowRight, BookOpen, CalendarDays, Globe, Heart, LibraryBig, Plus, UtensilsCrossed } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader';
 import { useI18n } from '../i18n';
@@ -8,6 +8,7 @@ import { loadRecipes, toggleFavourite } from '../services/recipes';
 import { loadCollections } from '../services/collections';
 import { getRecentlyCookedRecipeIds, removeRecipeCooked } from '../services/cookHistory';
 import { subscribeDb } from '../services/dbEvents';
+import { loadMealPlans, toDateKey } from '../services/mealPlans';
 import type { Recipe } from '../types/recipe';
 import RecipeCard from '../components/recipes/RecipeCard';
 import StatCard from '../components/common/StatCard';
@@ -18,15 +19,20 @@ export default function HomePage() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [collectionsCount, setCollectionsCount] = useState(0);
   const [favouriteCollectionsCount, setFavouriteCollectionsCount] = useState(0);
+  const [plannedMealsToday, setPlannedMealsToday] = useState(0);
   const [cookRefresh, setCookRefresh] = useState(0);
 
   useEffect(() => {
     const refresh = async () => {
       try {
-        const [r, c] = await Promise.all([loadRecipes(), loadCollections()]);
+        const [r, c, plans] = await Promise.all([loadRecipes(), loadCollections(), loadMealPlans()]);
         setRecipes(r);
         setCollectionsCount(c.length);
         setFavouriteCollectionsCount(c.filter((x) => x.favourite).length);
+        const todayKey = toDateKey(new Date());
+        const todayPlan = plans.find((p) => p.date === todayKey);
+        const remaining = (todayPlan?.meals ?? []).filter((m) => (m.status ?? 'planned') === 'planned').length;
+        setPlannedMealsToday(remaining);
       } catch { /* ignore */ }
     };
     void refresh();
@@ -51,7 +57,7 @@ export default function HomePage() {
   }, [recipes, cookRefresh]);
 
   const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good morning!' : hour < 17 ? 'Good afternoon!' : 'Good evening!';
+  const greeting = hour < 12 ? t('home.greeting.morning') : hour < 17 ? t('home.greeting.afternoon') : t('home.greeting.evening');
 
   const recentlyAdded = useMemo(() => {
     return [...recipes]
@@ -67,23 +73,25 @@ export default function HomePage() {
         <PageHeader
           eyebrow={t('home.eyebrow')}
           title={greeting}
-          description="What's cooking today?"
+          description={t('home.whatsCooking')}
         />
 
-        <section className="rasoi-card overflow-hidden bg-gradient-to-br from-rasoi-shell via-white to-amber-500/[0.05] p-6 dark:from-[#2B2520] dark:via-rasoi-dark-surface dark:to-[#1F1B17] sm:p-8">
-          <p className="rasoi-label">Quick Action</p>
-          <h2 className="mt-2 text-2xl font-semibold tracking-tight text-rasoi-role-text sm:text-3xl">What do you want to do today?</h2>
+        <section className="rasoi-card overflow-hidden bg-gradient-to-br from-rasoi-shell via-white to-rasoi-primary/[0.05] p-6 dark:from-rasoi-surface dark:via-rasoi-dark-surface dark:to-rasoi-surface sm:p-8">
+          <p className="rasoi-label">{t('home.quickAction.title')}</p>
+          <h2 className="mt-2 text-2xl font-semibold tracking-tight text-rasoi-role-text sm:text-3xl">{t('home.quickAction.description')}</h2>
           <div className="mt-5 flex flex-wrap gap-3">
-            <Button type="primary" icon={<Plus size={16} />} onClick={() => navigate('/recipes/new')}>New Recipe</Button>
-            <Button icon={<LibraryBig size={16} />} onClick={() => navigate('/collections')}>Browse Collections</Button>
+            <Button type="primary" icon={<Plus size={16} />} onClick={() => navigate('/recipes/new')}>{t('home.addRecipe')}</Button>
+            <Button icon={<CalendarDays size={16} />} onClick={() => navigate('/meal-planner')}>{t('home.quickAction.planMeals')}</Button>
+            <Button icon={<LibraryBig size={16} />} onClick={() => navigate('/collections')}>{t('home.browseCollections')}</Button>
           </div>
         </section>
 
-        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard layout="stacked" tint="primary" icon={<BookOpen size={16} />} value={String(stats.total)} label={t('home.stats.totalRecipes')} subtext="Curated by you" onClick={() => navigate('/recipes')} className="rasoi-slide-up" />
-          <StatCard layout="stacked" tint="red" icon={<Heart size={16} />} value={String(stats.favourites + favouriteCollectionsCount)} label={t('home.stats.favourites')} subtext="Your go-to dishes" onClick={() => navigate('/favourites')} className="rasoi-slide-up" />
-          <StatCard layout="stacked" tint="sky" icon={<Globe size={16} />} value={String(stats.cuisines)} label={t('home.stats.cuisines')} subtext="Explore different flavours" onClick={() => navigate('/recipes')} className="rasoi-slide-up" />
-          <StatCard layout="stacked" tint="amber" icon={<LibraryBig size={16} />} value={String(collectionsCount)} label={t('home.stats.collections')} subtext="Curated recipe sets" onClick={() => navigate('/collections')} className="rasoi-slide-up" />
+        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <StatCard layout="stacked" tint="primary" icon={<BookOpen size={16} />} value={String(stats.total)} label={t('home.stats.totalRecipes')} subtext={t('home.stats.totalRecipesSubtext')} onClick={() => navigate('/recipes')} className="rasoi-slide-up" />
+          <StatCard layout="stacked" tint="red" icon={<Heart size={16} />} value={String(stats.favourites + favouriteCollectionsCount)} label={t('home.stats.favourites')} subtext={t('home.stats.favouritesSubtext')} onClick={() => navigate('/favourites')} className="rasoi-slide-up" />
+          <StatCard layout="stacked" tint="emerald" icon={<CalendarDays size={16} />} value={String(plannedMealsToday)} label={t('home.stats.mealsPlanned')} subtext={t('home.stats.mealsPlannedSubtext')} onClick={() => navigate('/meal-planner')} className="rasoi-slide-up" />
+          <StatCard layout="stacked" tint="sky" icon={<Globe size={16} />} value={String(stats.cuisines)} label={t('home.stats.cuisines')} subtext={t('home.stats.cuisinesSubtext')} onClick={() => navigate('/recipes')} className="rasoi-slide-up" />
+          <StatCard layout="stacked" tint="amber" icon={<LibraryBig size={16} />} value={String(collectionsCount)} label={t('home.stats.collections')} subtext={t('home.stats.collectionsSubtext')} onClick={() => navigate('/collections')} className="rasoi-slide-up" />
         </section>
 
 
